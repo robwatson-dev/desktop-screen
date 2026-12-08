@@ -1,0 +1,136 @@
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORT = process.env.PORT || 3000;
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png"
+};
+
+const RSS_FEEDS = [
+  { source: "Guardian News", url: "https://www.theguardian.com/uk-news/rss", fallbackUrl: "https://www.theguardian.com/uk-news" },
+  { source: "Guardian Sport", url: "https://www.theguardian.com/sport/rss", fallbackUrl: "https://www.theguardian.com/sport" },
+  { source: "BBC News", url: "https://feeds.bbci.co.uk/news/rss.xml", fallbackUrl: "https://www.bbc.co.uk/news" },
+  { source: "BBC Sport", url: "https://feeds.bbci.co.uk/sport/rss.xml", fallbackUrl: "https://www.bbc.co.uk/sport" }
+];
+
+function decodeXmlEntities(str = "") {
+  return str
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .trim();
+}
+
+function parseRssItems(xml, source, fallbackUrl, limit = 2) {
+  const itemMatches = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0, limit);
+  return itemMatches.map((m) => {
+    const block = m[1];
+    const titleMatch = block.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+    const linkMatch = block.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i);
+    return {
+      source,
+      title: decodeXmlEntities(titleMatch?.[1] || "Headline"),
+      link: decodeXmlEntities(linkMatch?.[1] || fallbackUrl)
+    };
+  });
+}
+
+function sendJson(res, statusCode, payload) {
+  res.writeHead(statusCode, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Origin": "*",
+    "Cache-Control": "no-store"
+  });
+  res.end(JSON.stringify(payload));
+}
+
+async function handleNewsApi(res) {
+  const results = await Promise.all(
+    RSS_FEEDS.map(async (feed) => {
+      try {
+        const response = await fetch(feed.url, {
+          headers: { "User-Agent": "Mozilla/5.0 Wallboard/1.0" }
+        });
+        if (!response.ok) return [];
+        const xml = await response.text();
+        return parseRssItems(xml, feed.source, feed.fallbackUrl, 2);
+      } catch {
+        return [];
+      }
+    })
+  );
+  sendJson(res, 200, { items: results.flat() });
+}
+
+async function handleFlightsApi(reqUrl, res) {
+  const lamin = reqUrl.searchParams.get("lamin") ?? "51.45";
+  const lamax = reqUrl.searchParams.get("lamax") ?? "51.65";
+  const lomin = reqUrl.searchParams.get("lomin") ?? "-0.15";
+  const lomax = reqUrl.searchParams.get("lomax") ?? "0.20";
+
+  const upstream = `https://opensky-network.org/api/states/all?lamin=${encodeURIComponent(lamin)}&lamax=${encodeURIComponent(lamax)}&lomin=${encodeURIComponent(lomin)}&lomax=${encodeURIComponent(lomax)}`;
+  try {
+    const response = await fetch(upstream);
+    if (!response.ok) {
+      sendJson(res, response.status, { error: `Upstream status ${response.status}`, states: [] });
+      return;
+    }
+    const data = await response.json();
+    sendJson(res, 200, { states: data.states || [] });
+  } catch (err) {
+    sendJson(res, 502, { error: err.message, states: [] });
+  }
+}
+
+function serveStaticFile(pathname, res) {
+  const cleanPath = pathname === "/" ? "/index.html" : pathname;
+  const resolved = path.normalize(path.join(__dirname, cleanPath));
+
+  if (!resolved.startsWith(__dirname)) {
+    res.writeHead(403);
+    res.end("Forbidden");
+    return;
+  }
+
+  fs.readFile(resolved, (err, content) => {
+    if (err) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Not found");
+      return;
+    }
+    const ext = path.extname(resolved).toLowerCase();
+    res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
+    res.end(content);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+
+  if (reqUrl.pathname === "/api/news") {
+    await handleNewsApi(res);
+    return;
+  }
+  if (reqUrl.pathname === "/api/flights") {
+    await handleFlightsApi(reqUrl, res);
+    return;
+  }
+
+  serveStaticFile(reqUrl.pathname, res);
+});
+
+server.listen(PORT, () => {
+  console.log(`Wallboard running at http://localhost:${PORT}`);
+});
