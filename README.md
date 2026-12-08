@@ -1,5 +1,7 @@
 # Desktop Screen
 
+`node server.js`
+
 ## Flight Boards
 Will track flights overhead LHR and LYC plu anything else in the airspace
 

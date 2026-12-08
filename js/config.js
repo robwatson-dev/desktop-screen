@@ -1,35 +1,46 @@
-export const CONFIG = {
+export const LINE_STYLES = {
+  central: { name: "Central", bg: "#dc241f", fg: "#ffffff" },
+  jubilee: { name: "Jubilee", bg: "#a1a5a7", fg: "#0b0f17" },
+  northern: { name: "Northern", bg: "#000000", fg: "#ffffff", border: "#64748b" },
+  district: { name: "District", bg: "#007d32", fg: "#ffffff" },
+  "hammersmith-and-city": { name: "H&C", bg: "#f4a9be", fg: "#0b0f17" },
+  elizabeth: { name: "Elizabeth", bg: "#773dbd", fg: "#ffffff" },
+  overground: { name: "Overground", bg: "#ef7b10", fg: "#0b0f17" },
+  dlr: { name: "DLR", bg: "#00afad", fg: "#0b0f17" }
+};
+
+const DEFAULT_CONFIG = {
   tflAppKey: "",
   refreshIntervalMs: 60_000,
   busStops: [
     {
       id: "490007497W",
       label: "Green St — Dir 1 (W / Stratford & West)",
-      routes: new Set(["25", "425", "68", "352", "58"])
+      routes: ["25", "425", "68", "352", "58"]
     },
     {
       id: "490007497E",
       label: "Green St — Dir 2 (E / Ilford & North)",
-      routes: new Set(["25", "425", "68", "352", "58"])
+      routes: ["25", "425", "68", "352", "58"]
     },
     {
       id: "490007497S",
       label: "St Dunstan's Rd — Southbound (East Ham / Pontoon Dock)",
-      routes: new Set(["58", "330"])
+      routes: ["58", "330"]
     },
     {
       id: "490007497N",
       label: "St Dunstan's Rd — Northbound (Walthamstow / Wanstead Park)",
-      routes: new Set(["58", "330"])
+      routes: ["58", "330"]
     }
   ],
   stations: [
-    { name: "Forest Gate", modes: ["elizabeth"], note: "Elizabeth line" },
-    { name: "Stratford", modes: ["central", "jubilee", "elizabeth", "dlr"], note: "Multi-line hub" },
-    { name: "Woodgrange Park", modes: ["overground"], note: "Suffragette line" },
-    { name: "Wanstead Park", modes: ["overground"], note: "Suffragette line" },
-    { name: "Upton Park", modes: ["district", "hammersmith-city"], note: "District / H&C" },
-    { name: "Tottenham Court Rd", modes: ["central", "northern", "elizabeth"], note: "Central / Northern / Eliz" }
+    { name: "Forest Gate", naptanIds: ["910GFORSTGT"], modes: ["elizabeth"] },
+    { name: "Stratford", naptanIds: ["940GZZLUSTD", "910GSTFD"], modes: ["central", "jubilee", "elizabeth", "dlr"] },
+    { name: "Woodgrange Park", naptanIds: ["910GWDGRNPK"], modes: ["overground"] },
+    { name: "Wanstead Park", naptanIds: ["910GWNSTDPK"], modes: ["overground"] },
+    { name: "Upton Park", naptanIds: ["940GZZLUUPK"], modes: ["district", "hammersmith-and-city"] },
+    { name: "Tottenham Court Rd", naptanIds: ["940GZZLUTCR", "910GTCTRD"], modes: ["central", "northern", "elizabeth"] }
   ],
   clocks: [
     { label: "London", tz: "Europe/London" },
@@ -39,21 +50,106 @@ export const CONFIG = {
     { label: "Tokyo", tz: "Asia/Tokyo" }
   ],
   weatherLocations: [
-    { name: "Forest Gate, London", lat: 51.549, lon: 0.025 },
-    { name: "Tottenham Court Rd", lat: 51.516, lon: -0.131 },
-    { name: "Chicago", lat: 41.878, lon: -87.630 },
-    { name: "Vancouver", lat: 49.283, lon: -123.121 },
-    { name: "Wellington", lat: -41.287, lon: 174.776 },
-    { name: "Tokyo", lat: 35.676, lon: 139.650 }
+    { name: "Forest Gate, London, UK", lat: 51.5494, lon: 0.0242 },
+    { name: "Soho, London, UK", lat: 51.5132, lon: -0.1312 },
+    { name: "Cranbrook, Kent, UK", lat: 51.0967, lon: 0.5356 },
+    { name: "Rotterdam, The Netherlands", lat: 51.9225, lon: 4.4792 },
+    { name: "St Louis, MO, USA", lat: 38.627, lon: -90.1994 }
   ],
-  flightBox: { lamin: 51.45, lamax: 51.65, lomin: -0.15, lomax: 0.20 },
+  flightBox: {
+    lamin: 51.45,
+    lamax: 51.65,
+    lomin: -0.15,
+    lomax: 0.20
+  },
   newsFeeds: [
-    { source: "Guardian News", url: "https://www.theguardian.com/uk-news/rss", fallbackUrl: "https://www.theguardian.com/uk-news" },
-    { source: "Guardian Sport", url: "https://www.theguardian.com/sport/rss", fallbackUrl: "https://www.theguardian.com/sport" },
-    { source: "BBC News", url: "https://feeds.bbci.co.uk/news/rss.xml", fallbackUrl: "https://www.bbc.co.uk/news" },
-    { source: "BBC Sport", url: "https://feeds.bbci.co.uk/sport/rss.xml", fallbackUrl: "https://www.bbc.co.uk/sport" }
+    {
+      source: "Guardian News",
+      url: "https://www.theguardian.com/uk-news/rss",
+      fallbackUrl: "https://www.theguardian.com/uk-news"
+    },
+    {
+      source: "Guardian Sport",
+      url: "https://www.theguardian.com/sport/rss",
+      fallbackUrl: "https://www.theguardian.com/sport"
+    },
+    {
+      source: "BBC News",
+      url: "https://feeds.bbci.co.uk/news/rss.xml",
+      fallbackUrl: "https://www.bbc.co.uk/news"
+    },
+    {
+      source: "BBC Sport",
+      url: "https://feeds.bbci.co.uk/sport/rss.xml",
+      fallbackUrl: "https://www.bbc.co.uk/sport"
+    }
   ]
 };
+
+function normalizeBusStops(rawStops) {
+  const sourceStops = Array.isArray(rawStops) && rawStops.length ? rawStops : DEFAULT_CONFIG.busStops;
+  return sourceStops
+    .filter((stop) => stop && typeof stop.id === "string" && stop.id.trim().length > 0)
+    .map((stop) => {
+      const rawRoutes =
+        stop.routes instanceof Set
+          ? Array.from(stop.routes)
+          : Array.isArray(stop.routes)
+            ? stop.routes
+            : [];
+      return {
+        id: stop.id.trim(),
+        label: stop.label || stop.id.trim(),
+        routes: new Set(rawRoutes.map((r) => String(r).trim()))
+      };
+    });
+}
+
+function normalizeConfig(overrides = {}) {
+  const merged = {
+    ...DEFAULT_CONFIG,
+    ...overrides,
+    flightBox: {
+      ...DEFAULT_CONFIG.flightBox,
+      ...(overrides.flightBox || {})
+    }
+  };
+
+  const refreshIntervalMs =
+    typeof merged.refreshIntervalMs === "number" && merged.refreshIntervalMs >= 5_000
+      ? merged.refreshIntervalMs
+      : 60_000;
+
+  return {
+    tflAppKey: typeof merged.tflAppKey === "string" ? merged.tflAppKey.trim() : "",
+    refreshIntervalMs,
+    busStops: normalizeBusStops(merged.busStops),
+    stations:
+      Array.isArray(merged.stations) && merged.stations.length
+        ? merged.stations
+        : DEFAULT_CONFIG.stations,
+    clocks:
+      Array.isArray(merged.clocks) && merged.clocks.length
+        ? merged.clocks
+        : DEFAULT_CONFIG.clocks,
+    weatherLocations:
+      Array.isArray(merged.weatherLocations) && merged.weatherLocations.length
+        ? merged.weatherLocations
+        : DEFAULT_CONFIG.weatherLocations,
+    flightBox: merged.flightBox,
+    newsFeeds:
+      Array.isArray(merged.newsFeeds) && merged.newsFeeds.length
+        ? merged.newsFeeds
+        : DEFAULT_CONFIG.newsFeeds
+  };
+}
+
+const runtimeOverrides =
+  typeof window !== "undefined" && window.WALLBOARD_CONFIG && typeof window.WALLBOARD_CONFIG === "object"
+    ? window.WALLBOARD_CONFIG
+    : {};
+
+export const CONFIG = normalizeConfig(runtimeOverrides);
 
 export function tflAuthQuery() {
   return CONFIG.tflAppKey ? `?app_key=${encodeURIComponent(CONFIG.tflAppKey)}` : "";

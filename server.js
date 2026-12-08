@@ -16,10 +16,26 @@ const MIME_TYPES = {
 };
 
 const RSS_FEEDS = [
-  { source: "Guardian News", url: "https://www.theguardian.com/uk-news/rss", fallbackUrl: "https://www.theguardian.com/uk-news" },
-  { source: "Guardian Sport", url: "https://www.theguardian.com/sport/rss", fallbackUrl: "https://www.theguardian.com/sport" },
-  { source: "BBC News", url: "https://feeds.bbci.co.uk/news/rss.xml", fallbackUrl: "https://www.bbc.co.uk/news" },
-  { source: "BBC Sport", url: "https://feeds.bbci.co.uk/sport/rss.xml", fallbackUrl: "https://www.bbc.co.uk/sport" }
+  {
+    source: "Guardian News",
+    url: "https://www.theguardian.com/uk-news/rss",
+    fallbackUrl: "https://www.theguardian.com/uk-news"
+  },
+  {
+    source: "Guardian Sport",
+    url: "https://www.theguardian.com/sport/rss",
+    fallbackUrl: "https://www.theguardian.com/sport"
+  },
+  {
+    source: "BBC News",
+    url: "https://feeds.bbci.co.uk/news/rss.xml",
+    fallbackUrl: "https://www.bbc.co.uk/news"
+  },
+  {
+    source: "BBC Sport",
+    url: "https://feeds.bbci.co.uk/sport/rss.xml",
+    fallbackUrl: "https://www.bbc.co.uk/sport"
+  }
 ];
 
 function decodeXmlEntities(str = "") {

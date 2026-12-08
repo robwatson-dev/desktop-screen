@@ -1,6 +1,17 @@
 import { CONFIG } from "./config.js";
 import { setHtml } from "./dom.js";
 
+function renderTickerItems(items) {
+  return items
+    .map(
+      (it) => `
+        <a class="ticker-item" href="${it.link}" target="_blank" rel="noopener">
+          <span class="source-tag">${it.source}</span>${it.title}
+        </a>`
+    )
+    .join("");
+}
+
 export async function updateNews() {
   let items = [];
 
@@ -22,15 +33,12 @@ export async function updateNews() {
     }));
   }
 
-  const html = items
-    .slice(0, 8)
-    .map(
-      (it) => `
-        <a class="headline" href="${it.link}" target="_blank" rel="noopener">
-          <span class="source-tag">${it.source}</span>${it.title}
-        </a>`
-    )
-    .join("");
+  const batch = items.slice(0, 12);
+  const trackEl = document.getElementById("newsList");
+  if (trackEl) {
+    const durationSec = Math.max(25, batch.length * 7);
+    trackEl.style.setProperty("--ticker-duration", `${durationSec}s`);
+  }
 
-  setHtml("newsList", html);
+  setHtml("newsList", renderTickerItems(batch) + renderTickerItems(batch));
 }

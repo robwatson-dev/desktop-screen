@@ -4,10 +4,16 @@ import { setHtml } from "./dom.js";
 function formatClock(tz, now) {
   return {
     time: new Intl.DateTimeFormat("en-GB", {
-      timeZone: tz, hour: "2-digit", minute: "2-digit", second: "2-digit"
+      timeZone: tz,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
     }).format(now),
     date: new Intl.DateTimeFormat("en-GB", {
-      timeZone: tz, weekday: "short", day: "numeric", month: "short"
+      timeZone: tz,
+      weekday: "short",
+      day: "numeric",
+      month: "short"
     }).format(now)
   };
 }
