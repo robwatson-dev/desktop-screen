@@ -1,5 +1,5 @@
 // Rotates the right-hand sidebar panels. Each panel stays visible for its data-duration (ms):
-// World Clocks 10s -> Weather 30s -> World Clocks 10s -> ...
+// Time & Weather 30s (shown first on load) -> Premier League 20s -> Time & Weather ...
 export function startSidebarRotation() {
   const panels = Array.from(document.querySelectorAll(".sidebar-panel"));
   if (panels.length < 2) return;

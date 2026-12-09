@@ -175,6 +175,48 @@ async function handleRoutesApi(reqUrl, res) {
   sendJson(res, 200, { routes });
 }
 
+// Premier League table from ESPN's public (unofficial, keyless) standings feed, cached for 10 minutes.
+const LEAGUE_URL = "https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings";
+const LEAGUE_TTL_MS = 10 * 60 * 1000;
+let leagueCache = null;
+
+function parseStandings(data) {
+  const entries = data?.children?.[0]?.standings?.entries || [];
+  return entries
+    .map((e) => {
+      const stats = Object.fromEntries((e.stats || []).map((st) => [st.name, st.displayValue]));
+      return {
+        position: Number(stats.rank) || null,
+        team: e.team?.shortDisplayName || e.team?.displayName || "?",
+        abbreviation: e.team?.abbreviation || "",
+        played: Number(stats.gamesPlayed) || 0,
+        goalDifference: stats.pointDifferential || "0",
+        points: Number(stats.points) || 0
+      };
+    })
+    .sort((a, b) => (a.position ?? 99) - (b.position ?? 99));
+}
+
+async function handleLeagueApi(res) {
+  if (leagueCache && leagueCache.expires > Date.now()) {
+    sendJson(res, 200, leagueCache.payload);
+    return;
+  }
+  try {
+    const response = await fetch(LEAGUE_URL, { headers: { "User-Agent": "Mozilla/5.0 Wallboard/1.0" } });
+    if (!response.ok) throw new Error(`Upstream status ${response.status}`);
+    const table = parseStandings(await response.json());
+    if (!table.length) throw new Error("No standings returned");
+    const payload = { table, updatedAt: new Date().toISOString() };
+    leagueCache = { payload, expires: Date.now() + LEAGUE_TTL_MS };
+    sendJson(res, 200, payload);
+  } catch (err) {
+    // Serve the last good table rather than nothing.
+    if (leagueCache) sendJson(res, 200, { ...leagueCache.payload, stale: true });
+    else sendJson(res, 502, { error: err.message, table: [] });
+  }
+}
+
 function serveStaticFile(pathname, res) {
   const cleanPath = pathname === "/" ? "/index.html" : pathname;
   const resolved = path.normalize(path.join(__dirname, cleanPath));
@@ -206,6 +248,10 @@ const server = http.createServer(async (req, res) => {
   }
   if (reqUrl.pathname === "/api/flights") {
     await handleFlightsApi(reqUrl, res);
+    return;
+  }
+  if (reqUrl.pathname === "/api/premier-league") {
+    await handleLeagueApi(res);
     return;
   }
   if (reqUrl.pathname === "/api/routes") {

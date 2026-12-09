@@ -50,19 +50,14 @@ const DEFAULT_CONFIG = {
     { name: "Tottenham Court Rd", tab: "work", naptanIds: ["940GZZLUTCR", "910GTOTCTRD"], modes: ["central", "northern", "elizabeth"] },
     { name: "Oxford Circus", tab: "work", naptanIds: ["940GZZLUOXC"], modes: ["bakerloo", "central", "victoria"] }
   ],
-  clocks: [
-    { label: "London", tz: "Europe/London" },
-    { label: "Chicago", tz: "America/Chicago" },
-    { label: "Vancouver", tz: "America/Vancouver" },
-    { label: "Wellington", tz: "Pacific/Auckland" },
-    { label: "Tokyo", tz: "Asia/Tokyo" }
-  ],
-  weatherLocations: [
-    { name: "Forest Gate, London, UK", lat: 51.5494, lon: 0.0242 },
-    { name: "Soho, London, UK", lat: 51.5132, lon: -0.1312 },
-    { name: "Cranbrook, Kent, UK", lat: 51.0967, lon: 0.5356 },
-    { name: "Rotterdam, The Netherlands", lat: 51.9225, lon: 4.4792 },
-    { name: "St Louis, MO, USA", lat: 38.627, lon: -90.1994 }
+  // Right-hand sidebar "Time & Weather": each place shows its local time and current weather.
+  // tz is an IANA time zone; lat/lon are used for the Open-Meteo forecast.
+  places: [
+    { label: "London", tz: "Europe/London", lat: 51.5074, lon: -0.1278 },
+    { label: "Chicago", tz: "America/Chicago", lat: 41.8781, lon: -87.6298 },
+    { label: "Vancouver", tz: "America/Vancouver", lat: 49.2827, lon: -123.1207 },
+    { label: "Wellington", tz: "Pacific/Auckland", lat: -41.2865, lon: 174.7762 },
+    { label: "Tokyo", tz: "Asia/Tokyo", lat: 35.6762, lon: 139.6503 }
   ],
   flightBox: {
     // Covers Heathrow (LHR, ~51.47,-0.45) in the west to London City (LCY, ~51.50,0.05) in the east
@@ -137,14 +132,10 @@ function normalizeConfig(overrides = {}) {
       Array.isArray(merged.stations) && merged.stations.length
         ? merged.stations
         : DEFAULT_CONFIG.stations,
-    clocks:
-      Array.isArray(merged.clocks) && merged.clocks.length
-        ? merged.clocks
-        : DEFAULT_CONFIG.clocks,
-    weatherLocations:
-      Array.isArray(merged.weatherLocations) && merged.weatherLocations.length
-        ? merged.weatherLocations
-        : DEFAULT_CONFIG.weatherLocations,
+    places:
+      Array.isArray(merged.places) && merged.places.length
+        ? merged.places
+        : DEFAULT_CONFIG.places,
     flightBox: merged.flightBox,
     newsFeeds:
       Array.isArray(merged.newsFeeds) && merged.newsFeeds.length

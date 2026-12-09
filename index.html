@@ -21,7 +21,7 @@
     <!-- 4. TfL Stations -->
     <section class="card area-stations">
       <div class="card-header">
-        <span class="card-title">TfL Stations</span>
+        <span class="card-title">Trains</span>
         <div class="tabs" role="tablist" aria-label="Station groups">
           <button class="tab is-active" role="tab" aria-selected="true" aria-controls="stationsHome" data-tab="home">Home</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="stationsWork" data-tab="work">Work</button>
@@ -41,22 +41,21 @@
     </section>
   </main>
 
-  <!-- Fixed right sidebar: rotates World Clocks (10s) and Weather (30s) -->
-  <aside class="sidebar" aria-label="World clocks and weather">
-    <section class="card sidebar-panel is-active" id="sidebarClocks" data-duration="10000">
+  <!-- Fixed right sidebar: rotates Time & Weather (30s, shown first) and the Premier League table (20s) -->
+  <aside class="sidebar" aria-label="Time, weather and Premier League table">
+    <section class="card sidebar-panel is-active" id="sidebarTimeWeather" data-duration="30000">
       <div class="card-header">
-        <span class="card-title">World Clocks</span>
-        <span class="card-sub">Live local time</span>
+        <span class="card-title">Time &amp; Weather</span>
+        <span class="card-sub">Open-Meteo</span>
       </div>
-      <div class="clock-grid" id="clocks"></div>
+      <div class="list" id="timeWeather"></div>
     </section>
 
-    <section class="card sidebar-panel" id="sidebarWeather" data-duration="30000" aria-hidden="true">
+    <section class="card sidebar-panel" id="sidebarLeague" data-duration="20000" aria-hidden="true">
       <div class="card-header">
-        <span class="card-title">Weather</span>
-        <span class="card-sub">Open-Meteo (Free)</span>
+        <span class="card-title">Premier League</span>
       </div>
-      <div class="list" id="weatherList"></div>
+      <div id="leagueTable"></div>
     </section>
   </aside>
 

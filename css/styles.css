@@ -69,7 +69,7 @@ header h1 {
   }
 }
 
-/* Fixed right sidebar: World Clocks / Weather rotation */
+/* Fixed right sidebar: Time & Weather / Premier League rotation */
 :root {
   --sidebar-width: 340px;
 }
@@ -98,9 +98,7 @@ header h1 {
   transition: opacity 0.6s ease, visibility 0s linear 0s;
 }
 
-.sidebar .clock-grid,
 .sidebar .list {
-  grid-template-columns: 1fr;
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
@@ -108,51 +106,121 @@ header h1 {
   gap: 8px;
 }
 
-.sidebar .clock-box,
-.sidebar .row {
+/* Time & Weather: one box per place, time on the left, weather on the right */
+.place-box {
   flex: 1 1 0;
-}
-
-.sidebar .clock-box {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel-2);
+  padding: 10px 12px;
+  border-radius: 7px;
 }
 
-.sidebar .clock-city {
+.place-city {
   font-size: 0.9rem;
+  color: var(--muted);
 }
 
-.sidebar .clock-time {
+.place-time {
   font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
 }
 
-.sidebar .clock-date {
+.place-date {
   font-size: 0.8rem;
+  color: var(--muted);
 }
 
-.sidebar .weather-row {
-  grid-template-columns: auto 1fr;
+.place-weather {
+  display: grid;
+  grid-template-columns: auto auto;
   grid-template-areas:
-    "loc loc"
-    "icon stat";
-  align-content: center;
-  row-gap: 6px;
+    "icon temp"
+    "wind wind";
+  align-items: center;
+  justify-items: end;
+  column-gap: 8px;
+  row-gap: 2px;
 }
 
-.sidebar .weather-loc {
-  grid-area: loc;
-  font-size: 0.9rem;
-}
-
-.sidebar .weather-icon {
+.place-weather .weather-icon {
   grid-area: icon;
   font-size: 1.8rem;
 }
 
-.sidebar .weather-stat {
-  grid-area: stat;
-  font-size: 1.05rem;
+.place-temp {
+  grid-area: temp;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--accent-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.place-wind {
+  grid-area: wind;
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Premier League table */
+#leagueTable {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+
+.league-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.league-table th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  padding: 0 6px 6px;
+  text-align: right;
+}
+
+.league-table td {
+  padding: 0 6px;
+  text-align: right;
+  border-top: 1px solid var(--border);
+}
+
+.league-table .league-team {
+  text-align: left;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 0; /* lets the team column take the spare width and truncate */
+}
+
+.league-pos {
+  color: var(--muted);
+}
+
+.league-pts {
+  font-weight: 700;
+}
+
+.league-row.is-ucl .league-pos {
+  color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.league-row.is-relegation .league-pos {
+  color: #f87171;
+  box-shadow: inset 3px 0 0 #f87171;
 }
 
 @media (max-width: 720px) {
@@ -274,59 +342,9 @@ header h1 {
   color: #86efac;
 }
 
-.clock-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.clock-box {
-  background: var(--panel-2);
-  padding: 10px;
-  border-radius: 7px;
-}
-
-.clock-city {
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.clock-time {
-  font-size: 1.25rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  margin-top: 2px;
-}
-
-.clock-date {
-  font-size: 0.72rem;
-  color: var(--muted);
-}
-
-.weather-row {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  gap: 12px;
-}
-
-.weather-loc {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .weather-icon {
   font-size: 1.15rem;
   line-height: 1;
-}
-
-.weather-stat {
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--accent-2);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 
 .station-card {

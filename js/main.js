@@ -1,7 +1,7 @@
 import { CONFIG } from "./config.js";
 import { setHtml } from "./dom.js";
-import { renderClocks } from "./clocks.js";
-import { updateWeather } from "./weather.js";
+import { renderTimeWeather, updateWeather } from "./time-weather.js";
+import { updatePremierLeague } from "./premier-league.js";
 import { updateFlights } from "./flights.js";
 import { updateStations, initStationTabs } from "./tfl-stations.js";
 import { updateBuses } from "./tfl-buses.js";
@@ -11,6 +11,7 @@ import { startSidebarRotation } from "./sidebar.js";
 async function refreshAll() {
   await Promise.all([
     updateWeather(),
+    updatePremierLeague(),
     updateFlights(),
     updateStations(),
     updateBuses(),
@@ -19,8 +20,8 @@ async function refreshAll() {
   setHtml("headerStatus", `Updated ${new Date().toLocaleTimeString("en-GB")}`);
 }
 
-renderClocks();
-setInterval(() => renderClocks(), 1000);
+renderTimeWeather();
+setInterval(() => renderTimeWeather(), 1000);
 startSidebarRotation();
 initStationTabs();
 refreshAll();
