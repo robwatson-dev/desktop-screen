@@ -56,7 +56,10 @@ async function fetchStationArrivals(naptanIds = []) {
     .filter((a) => typeof a.timeToStation === "number")
     // Terminating trains (e.g. Jubilee at Stratford) are listed once per platform: keep one.
     .filter((a) => {
-      const key = a.vehicleId ? `${a.lineId}|${a.vehicleId}` : a.id;
+      // DLR has no vehicleId and every arrival shares the same id, so fall back to platform + time.
+      const key = a.vehicleId
+        ? `${a.lineId}|${a.vehicleId}`
+        : `${a.lineId}|${a.platformName}|${a.expectedArrival}|${a.destinationName}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -82,17 +85,28 @@ function renderLineBadges(modes, statusByLine) {
 // the destination: their inbound/outbound flag is inconsistent (e.g. Elizabeth at Stratford).
 const EAST_DESTINATIONS = {
   elizabeth: /Shenfield|Gidea Park|Romford|Harold Wood|Brentwood|Abbey Wood|Ilford|Chadwell Heath/i,
-  suffragette: /Barking/i
+  suffragette: /Barking/i,
+  // DLR at Stratford: Canary Wharf/Lewisham (into town) and Stratford International count as
+  // westbound; Woolwich Arsenal/Beckton as eastbound.
+  dlr: /Woolwich|Beckton/i
 };
+
+function baseName(name = "") {
+  return name.replace(/\s+(Underground|Rail|DLR) Station$/i, "").replace(/\s+\(.*\)$/, "").trim();
+}
+
+// True when the train ends its journey at this station, e.g. "Stratford (London) Rail Station"
+// at Stratford, but not "Stratford International DLR Station".
+function terminatesHere(arrival, station) {
+  return baseName(arrival.destinationName).toLowerCase() === station.name.toLowerCase();
+}
 
 function directionOf(arrival, station) {
   const fromPlatform = /^(North|South|East|West)bound/i.exec(arrival.platformName || "");
   if (fromPlatform) return `${fromPlatform[1][0].toUpperCase()}${fromPlatform[1].slice(1).toLowerCase()}bound`;
 
   const dest = arrival.destinationName || "";
-  if (station.terminatingBound && dest.toLowerCase().includes(station.name.toLowerCase())) {
-    return station.terminatingBound;
-  }
+  if (station.terminatingBound && terminatesHere(arrival, station)) return station.terminatingBound;
   const eastRe = EAST_DESTINATIONS[arrival.lineId];
   if (eastRe) return eastRe.test(dest) ? "Eastbound" : "Westbound";
   return null;
@@ -101,10 +115,10 @@ function directionOf(arrival, station) {
 function cleanDestination(arrival, station) {
   const dest = arrival.destinationName || arrival.towards || "Service";
   // Trains terminating here (Jubilee/Mildmay at Stratford) reverse and head out again.
-  if (station.terminatingBound && dest.toLowerCase().includes(station.name.toLowerCase())) {
+  if (station.terminatingBound && terminatesHere(arrival, station)) {
     return `${getLineStyle(arrival.lineId).name} line`;
   }
-  return dest.replace(/\s+(Underground|Rail|DLR) Station$/i, "").replace(/\s+\(.*\)$/, "");
+  return baseName(dest);
 }
 
 function renderDepartureList(arrivals, station, limit) {

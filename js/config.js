@@ -40,8 +40,8 @@ const DEFAULT_CONFIG = {
     {
       name: "Stratford",
       tab: "home",
-      naptanIds: ["940GZZLUSTD", "910GSTFD"],
-      modes: ["central", "jubilee", "elizabeth", "mildmay"],
+      naptanIds: ["940GZZLUSTD", "910GSTFD", "940GZZDLSTD"],
+      modes: ["central", "jubilee", "elizabeth", "mildmay", "dlr"],
       terminatingBound: "Westbound",
       limit: 8
     },
