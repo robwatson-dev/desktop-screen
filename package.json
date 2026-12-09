@@ -1,0 +1,8 @@
+{
+  "name": "desktop-screen",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
