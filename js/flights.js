@@ -104,15 +104,18 @@ export async function updateFlights() {
     const json = await res.json();
 
     // OpenSky state vector: [1] callsign, [2] origin country, [5] lon, [6] lat,
-    // [7] baro altitude (m), [8] on ground, [9] velocity (m/s), [10] track (deg), [11] vertical rate (m/s)
+    // [7] baro altitude (m), [8] on ground, [9] velocity (m/s), [10] track (deg), [11] vertical rate (m/s),
+    // [13] geometric (GPS) altitude (m)
     const candidates = (json.states || [])
-      .filter((s) => !s[8] && s[7] != null && s[5] != null && s[6] != null)
-      .map((s) => ({
+      // Prefer GPS altitude [13]: barometric [7] reads below zero on landing when pressure is high.
+      .map((s) => ({ s, altM: s[13] ?? s[7] }))
+      .filter(({ s, altM }) => !s[8] && altM != null && s[5] != null && s[6] != null)
+      .map(({ s, altM }) => ({
         callsign: (s[1] || s[0] || "UNKNOWN").trim().toUpperCase(),
         origin: s[2] || "",
-        altFt: s[7] * 3.28084,
+        altFt: Math.max(0, altM * 3.28084),
         spdKt: s[9] != null ? s[9] * 1.94384 : null,
-        guess: classify(s[6], s[5], s[7] * 3.28084, s[11], s[10])
+        guess: classify(s[6], s[5], Math.max(0, altM * 3.28084), s[11], s[10])
       }))
       .filter((f) => f.altFt <= MAX_ALTITUDE_FT && (f.spdKt == null || f.spdKt >= MIN_SPEED_KT))
       .sort((a, b) => a.altFt - b.altFt)

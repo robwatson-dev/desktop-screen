@@ -48,13 +48,124 @@ header h1 {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "flights stations"
+    "buses   stations";
+  grid-template-rows: auto 1fr;
+  align-items: start;
   gap: 14px;
+  margin-right: calc(var(--sidebar-width) + 14px);
 }
 
-@media (max-width: 1100px) {
+.area-flights { grid-area: flights; }
+.area-stations { grid-area: stations; }
+.area-buses { grid-area: buses; }
+
+@media (max-width: 720px) {
   .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "flights" "stations" "buses";
+    grid-template-rows: auto;
+  }
+}
+
+/* Fixed right sidebar: World Clocks / Weather rotation */
+:root {
+  --sidebar-width: 340px;
+}
+
+.sidebar {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  bottom: 62px; /* clears the 48px news ticker */
+  width: var(--sidebar-width);
+  z-index: 40;
+}
+
+.sidebar-panel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.6s ease, visibility 0s linear 0.6s;
+}
+
+.sidebar-panel.is-active {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.6s ease, visibility 0s linear 0s;
+}
+
+.sidebar .clock-grid,
+.sidebar .list {
+  grid-template-columns: 1fr;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sidebar .clock-box,
+.sidebar .row {
+  flex: 1 1 0;
+}
+
+.sidebar .clock-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.sidebar .clock-city {
+  font-size: 0.9rem;
+}
+
+.sidebar .clock-time {
+  font-size: 2rem;
+}
+
+.sidebar .clock-date {
+  font-size: 0.8rem;
+}
+
+.sidebar .weather-row {
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "loc loc"
+    "icon stat";
+  align-content: center;
+  row-gap: 6px;
+}
+
+.sidebar .weather-loc {
+  grid-area: loc;
+  font-size: 0.9rem;
+}
+
+.sidebar .weather-icon {
+  grid-area: icon;
+  font-size: 1.8rem;
+}
+
+.sidebar .weather-stat {
+  grid-area: stat;
+  font-size: 1.05rem;
+}
+
+@media (max-width: 720px) {
+  .grid {
+    margin-right: 0;
+  }
+
+  .sidebar {
+    position: relative;
+    inset: auto;
+    width: auto;
+    height: 520px;
+    margin-top: 14px;
   }
 }
 

@@ -6,6 +6,7 @@ import { updateFlights } from "./flights.js";
 import { updateStations } from "./tfl-stations.js";
 import { updateBuses } from "./tfl-buses.js";
 import { updateNews } from "./news.js";
+import { startSidebarRotation } from "./sidebar.js";
 
 async function refreshAll() {
   await Promise.all([
@@ -20,5 +21,6 @@ async function refreshAll() {
 
 renderClocks();
 setInterval(() => renderClocks(), 1000);
+startSidebarRotation();
 refreshAll();
 setInterval(refreshAll, CONFIG.refreshIntervalMs);
