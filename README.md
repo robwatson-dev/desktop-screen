@@ -45,3 +45,7 @@ Also from ESPN, via `/api/fixtures`:
 - If they don't all fit, tomorrow's are cut first and the list ends with "+N more".
 
 ## News Headlines
+
+A story is marked **Breaking** only if it was first published in the last hour. Updates don't
+reset that: the first-published time comes from the article page's `datePublished`, and is saved in
+`.cache/news-first-published.json` (not committed) so restarts remember it.

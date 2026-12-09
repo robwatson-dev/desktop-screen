@@ -25,3 +25,4 @@ Temporary Items
 .apdisk
 Backups.backupdb
 .MobileBackups
+.cache/

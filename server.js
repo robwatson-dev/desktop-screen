@@ -18,7 +18,6 @@ const MIME_TYPES = {
 const RSS_FEEDS = [
   {
     source: "Guardian News",
-    liveIsBreaking: true,
     url: "https://www.theguardian.com/uk-news/rss",
     fallbackUrl: "https://www.theguardian.com/uk-news"
   },
@@ -29,7 +28,6 @@ const RSS_FEEDS = [
   },
   {
     source: "BBC News",
-    liveIsBreaking: true,
     url: "https://feeds.bbci.co.uk/news/rss.xml",
     fallbackUrl: "https://www.bbc.co.uk/news"
   },
@@ -51,36 +49,97 @@ function decodeXmlEntities(str = "") {
     .trim();
 }
 
-// RSS has no breaking flag. Treat a story as breaking if it was published in the last hour,
-// says "breaking", or (news feeds only, not sport) links to live coverage,
-// e.g. bbc.co.uk/news/live/... or a Guardian live blog.
+// RSS has no breaking flag, so a story is "breaking" only if it was FIRST published in the last hour.
+// The feed's pubDate can't be used for that: BBC moves it to the latest update. So the first time the
+// server sees a story it reads "datePublished" from the article page (BBC and Guardian both publish it),
+// then remembers it, keyed on the guid without BBC's revision suffix (…/articles/abc#3), and saves that
+// to disk so a restart doesn't refetch. If the page can't be read, the earliest pubDate seen is used.
 const BREAKING_WINDOW_MS = 60 * 60 * 1000;
+const FIRST_PUBLISHED_FILE = path.join(__dirname, ".cache", "news-first-published.json");
+const FIRST_PUBLISHED_KEEP_MS = 3 * 24 * 60 * 60 * 1000;
 
-function isBreaking({ title, description, link, publishedAt }, liveIsBreaking) {
+const firstPublished = loadFirstPublished();
+
+function loadFirstPublished() {
+  try {
+    return new Map(Object.entries(JSON.parse(fs.readFileSync(FIRST_PUBLISHED_FILE, "utf8"))));
+  } catch {
+    return new Map();
+  }
+}
+
+function saveFirstPublished() {
+  const cutoff = Date.now() - FIRST_PUBLISHED_KEEP_MS;
+  for (const [key, ms] of firstPublished) if (ms < cutoff) firstPublished.delete(key);
+  try {
+    fs.mkdirSync(path.dirname(FIRST_PUBLISHED_FILE), { recursive: true });
+    fs.writeFileSync(FIRST_PUBLISHED_FILE, JSON.stringify(Object.fromEntries(firstPublished)));
+  } catch (err) {
+    console.warn(`Could not save news first-published times: ${err.message}`);
+  }
+}
+
+function storyKey(guid, link) {
+  // Strip the revision ("#3") and tracking query string so every update of a story shares one key.
+  return (guid || link || "").replace(/#\d+$/, "").replace(/\?.*$/, "");
+}
+
+// Earliest publish time seen for this story (ms), recording this sighting.
+function recordFirstPublished(key, publishedAt) {
   const published = Date.parse(publishedAt || "");
-  if (!Number.isNaN(published) && Date.now() - published <= BREAKING_WINDOW_MS) return true;
-  if (/\bbreaking\b/i.test(`${title} ${description}`)) return true;
-  return Boolean(liveIsBreaking) && /\/live\//i.test(link);
+  if (!key || Number.isNaN(published)) return firstPublished.get(key) ?? null;
+  const known = firstPublished.get(key);
+  if (known === undefined || published < known) firstPublished.set(key, published);
+  return firstPublished.get(key);
+}
+
+const articleLookups = new Set(); // story keys whose page has been tried this run
+
+async function articleDatePublished(link) {
+  const response = await fetch(link, {
+    headers: { "User-Agent": "Mozilla/5.0 Wallboard/1.0" },
+    signal: AbortSignal.timeout(5000)
+  });
+  if (!response.ok) return null;
+  const match = (await response.text()).match(/"datePublished"\s*:\s*"([^"]+)"/);
+  return match ? match[1] : null;
+}
+
+async function firstPublishedFor(key, link, pubDate) {
+  if (key && !firstPublished.has(key) && !articleLookups.has(key)) {
+    articleLookups.add(key);
+    try {
+      const published = await articleDatePublished(link);
+      if (published) return recordFirstPublished(key, published);
+    } catch {
+      // Fall through to the feed's date.
+    }
+  }
+  return recordFirstPublished(key, pubDate);
 }
 
 function parseRssItems(xml, feed, limit = 2) {
-  const { source, fallbackUrl, liveIsBreaking } = feed;
+  const { source, fallbackUrl } = feed;
   const itemMatches = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0, limit);
-  return itemMatches.map((m) => {
-    const block = m[1];
-    const titleMatch = block.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
-    const linkMatch = block.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i);
-    const descMatch = block.match(/<description\b[^>]*>([\s\S]*?)<\/description>/i);
-    const dateMatch = block.match(/<pubDate\b[^>]*>([\s\S]*?)<\/pubDate>/i);
-    const item = {
-      source,
-      title: decodeXmlEntities(titleMatch?.[1] || "Headline"),
-      link: decodeXmlEntities(linkMatch?.[1] || fallbackUrl),
-      publishedAt: dateMatch?.[1]?.trim() || null
-    };
-    const description = decodeXmlEntities(descMatch?.[1] || "");
-    return { ...item, breaking: isBreaking({ ...item, description }, liveIsBreaking) };
-  });
+  return Promise.all(
+    itemMatches.map(async (m) => {
+      const block = m[1];
+      const titleMatch = block.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+      const linkMatch = block.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i);
+      const guidMatch = block.match(/<guid\b[^>]*>([\s\S]*?)<\/guid>/i);
+      const dateMatch = block.match(/<pubDate\b[^>]*>([\s\S]*?)<\/pubDate>/i);
+      const link = decodeXmlEntities(linkMatch?.[1] || fallbackUrl);
+      const key = storyKey(decodeXmlEntities(guidMatch?.[1] || ""), link);
+      const first = await firstPublishedFor(key, link, dateMatch?.[1]?.trim());
+      return {
+        source,
+        title: decodeXmlEntities(titleMatch?.[1] || "Headline"),
+        link,
+        publishedAt: first ? new Date(first).toISOString() : null,
+        breaking: first !== null && Date.now() - first <= BREAKING_WINDOW_MS
+      };
+    })
+  );
 }
 
 function sendJson(res, statusCode, payload) {
@@ -101,12 +160,13 @@ async function handleNewsApi(res) {
         });
         if (!response.ok) return [];
         const xml = await response.text();
-        return parseRssItems(xml, feed, 2);
+        return await parseRssItems(xml, feed, 2);
       } catch {
         return [];
       }
     })
   );
+  saveFirstPublished();
   // Breaking stories go to the front of the ticker.
   const items = results.flat();
   sendJson(res, 200, { items: [...items.filter((i) => i.breaking), ...items.filter((i) => !i.breaking)] });
