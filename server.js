@@ -110,6 +110,49 @@ async function handleFlightsApi(reqUrl, res) {
   }
 }
 
+// Callsign -> route lookups via adsbdb.com, cached so each callsign is only fetched occasionally.
+const ROUTE_CACHE = new Map();
+const ROUTE_TTL_MS = 12 * 60 * 60 * 1000;
+const UNKNOWN_ROUTE_TTL_MS = 60 * 60 * 1000;
+const MAX_ROUTE_LOOKUPS = 20;
+
+async function lookupRoute(callsign) {
+  const cached = ROUTE_CACHE.get(callsign);
+  if (cached && cached.expires > Date.now()) return cached.route;
+
+  const response = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(callsign)}`);
+  if (response.status === 404) {
+    ROUTE_CACHE.set(callsign, { route: null, expires: Date.now() + UNKNOWN_ROUTE_TTL_MS });
+    return null;
+  }
+  if (!response.ok) throw new Error(`adsbdb status ${response.status}`);
+
+  const data = await response.json();
+  const fr = data?.response?.flightroute;
+  const route = fr
+    ? { origin: fr.origin?.iata_code || null, destination: fr.destination?.iata_code || null }
+    : null;
+  ROUTE_CACHE.set(callsign, { route, expires: Date.now() + (route ? ROUTE_TTL_MS : UNKNOWN_ROUTE_TTL_MS) });
+  return route;
+}
+
+// Returns { CALLSIGN: {origin, destination} | null }. null = adsbdb doesn't know it;
+// a callsign missing from the result means the lookup failed (client falls back to its own guess).
+async function handleRoutesApi(reqUrl, res) {
+  const callsigns = (reqUrl.searchParams.get("callsigns") || "")
+    .split(",")
+    .map((c) => c.trim().toUpperCase())
+    .filter((c) => /^[A-Z0-9]{2,8}$/.test(c))
+    .slice(0, MAX_ROUTE_LOOKUPS);
+
+  const results = await Promise.allSettled(callsigns.map((c) => lookupRoute(c)));
+  const routes = {};
+  results.forEach((r, i) => {
+    if (r.status === "fulfilled") routes[callsigns[i]] = r.value;
+  });
+  sendJson(res, 200, { routes });
+}
+
 function serveStaticFile(pathname, res) {
   const cleanPath = pathname === "/" ? "/index.html" : pathname;
   const resolved = path.normalize(path.join(__dirname, cleanPath));
@@ -141,6 +184,10 @@ const server = http.createServer(async (req, res) => {
   }
   if (reqUrl.pathname === "/api/flights") {
     await handleFlightsApi(reqUrl, res);
+    return;
+  }
+  if (reqUrl.pathname === "/api/routes") {
+    await handleRoutesApi(reqUrl, res);
     return;
   }
 

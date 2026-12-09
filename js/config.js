@@ -57,9 +57,10 @@ const DEFAULT_CONFIG = {
     { name: "St Louis, MO, USA", lat: 38.627, lon: -90.1994 }
   ],
   flightBox: {
-    lamin: 51.45,
+    // Covers Heathrow (LHR, ~51.47,-0.45) in the west to London City (LCY, ~51.50,0.05) in the east
+    lamin: 51.42,
     lamax: 51.65,
-    lomin: -0.15,
+    lomin: -0.55,
     lomax: 0.20
   },
   newsFeeds: [
