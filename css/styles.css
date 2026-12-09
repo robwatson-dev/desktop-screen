@@ -81,6 +81,27 @@ header h1 {
   bottom: 62px; /* clears the 48px news ticker */
   width: var(--sidebar-width);
   z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* E7 / W1 / TN17 area tabs above the rotating panels */
+.sidebar-tabs {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.sidebar-tabs .tab {
+  flex: 1 1 0;
+  font-size: 0.85rem;
+  padding: 6px 14px;
+}
+
+.sidebar-panels {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .sidebar-panel {
@@ -505,6 +526,25 @@ header h1 {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.dep-status.is-late {
+  color: var(--warn);
+}
+
+.dep-status.is-bad {
+  color: #f87171;
+}
+
+.dep-item.is-cancelled .dep-dest {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.nr-message {
+  font-size: 0.75rem;
+  color: var(--warn);
+  line-height: 1.4;
 }
 
 .station-no-deps {

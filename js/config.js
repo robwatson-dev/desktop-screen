@@ -50,6 +50,13 @@ const DEFAULT_CONFIG = {
     { name: "Tottenham Court Rd", tab: "work", naptanIds: ["940GZZLUTCR", "910GTOTCTRD"], modes: ["central", "northern", "elizabeth"] },
     { name: "Oxford Circus", tab: "work", naptanIds: ["940GZZLUOXC"], modes: ["bakerloo", "central", "victoria"] }
   ],
+  // National Rail stations (shown on the TN17 tab). crs is the station's 3-letter code;
+  // filterCrs/filterType keep only trains going "to" (or coming "from") that station.
+  // Every London-bound train from Staplehurst calls at London Bridge (LBG).
+  // Needs RDM_API_KEY in .env on the server.
+  nationalRailStations: [
+    { name: "Staplehurst", tab: "tn17", crs: "SPU", filterCrs: "LBG", filterType: "to", heading: "To London", limit: 8 }
+  ],
   // Right-hand sidebar "Time & Weather": each place shows its local time and current weather.
   // tz is an IANA time zone; lat/lon are used for the Open-Meteo forecast.
   places: [
@@ -132,6 +139,9 @@ function normalizeConfig(overrides = {}) {
       Array.isArray(merged.stations) && merged.stations.length
         ? merged.stations
         : DEFAULT_CONFIG.stations,
+    nationalRailStations: Array.isArray(merged.nationalRailStations)
+      ? merged.nationalRailStations
+      : DEFAULT_CONFIG.nationalRailStations,
     places:
       Array.isArray(merged.places) && merged.places.length
         ? merged.places

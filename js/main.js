@@ -5,6 +5,7 @@ import { updatePremierLeague, updateFixtures } from "./premier-league.js";
 import { updateFlights } from "./flights.js";
 import { updateStations, initStationTabs } from "./tfl-stations.js";
 import { updateBuses } from "./tfl-buses.js";
+import { updateNationalRail } from "./national-rail.js";
 import { updateNews } from "./news.js";
 import { startSidebarRotation } from "./sidebar.js";
 
@@ -15,6 +16,7 @@ async function refreshAll() {
     updateFixtures(),
     updateFlights(),
     updateStations(),
+    updateNationalRail(),
     updateBuses(),
     updateNews()
   ]);

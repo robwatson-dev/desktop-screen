@@ -1,11 +1,20 @@
 # Desktop Screen
 
-`node server.js`
+`npm start` (loads `.env`, needed for the TN17 trains). `node server.js` also works, without TN17.
+
+Open on a given train area with a hash, e.g. `http://localhost:3000/#tn17`.
 
 ## Flight Boards
 Will track flights overhead LHR and LYC plu anything else in the airspace
 
 ## Train Departures
+
+Tabs above the right-hand panel switch the Trains card between areas:
+
+- **E7** and **W1**: TfL stations (below).
+- **TN17**: Staplehurst trains to London, from National Rail. Needs a free key: register at
+  [Rail Data Marketplace](https://raildata.org.uk), subscribe to "Live Departure Board", then copy
+  `.env.example` to `.env` and set `RDM_API_KEY`. The key stays on the server.
 From 
 
 - Forest Gate

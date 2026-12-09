@@ -243,4 +243,7 @@ export function initStationTabs() {
     });
   };
   tabs.forEach((t) => t.addEventListener("click", () => select(t.dataset.tab)));
+  // Open on a given area with a URL hash, e.g. index.html#tn17.
+  const fromHash = location.hash.slice(1).toLowerCase();
+  if (tabs.some((t) => t.dataset.tab === fromHash)) select(fromHash);
 }

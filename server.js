@@ -375,6 +375,70 @@ async function handleFixturesApi(res) {
   sendJson(res, 200, { liverpool, liverpoolId: String(LIVERPOOL_ESPN_ID), days });
 }
 
+// National Rail departures (Rail Data Marketplace "Live Departure Board"; free, needs a key).
+// Put the key in .env as RDM_API_KEY=... (see .env.example); it stays on the server.
+// RDM_LDB_BASE overrides the endpoint if National Rail moves it.
+const LDB_BASE =
+  process.env.RDM_LDB_BASE || "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS/api/20220120";
+const LDB_TTL_MS = 30 * 1000;
+const ldbCache = new Map();
+
+const stripHtml = (str = "") => decodeXmlEntities(String(str).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+
+function parseDepartureBoard(data) {
+  const services = (data?.trainServices || []).map((svc) => ({
+    std: svc.std || null, // scheduled, "HH:MM"
+    etd: svc.etd || null, // "On time", "Delayed", "Cancelled" or an expected "HH:MM"
+    platform: svc.platform || null,
+    destination: (svc.destination || []).map((d) => d.locationName).filter(Boolean).join(" & ") || "Service",
+    operator: svc.operator || null,
+    cancelled: Boolean(svc.isCancelled) || /cancel/i.test(svc.etd || ""),
+    reason: svc.cancelReason || svc.delayReason || null
+  }));
+  const messages = (data?.nrccMessages || [])
+    .map((m) => stripHtml(typeof m === "string" ? m : m.Value ?? m.value ?? ""))
+    .filter(Boolean);
+  return { station: data?.locationName || null, services, messages };
+}
+
+async function handleNationalRailApi(reqUrl, res) {
+  const apiKey = (process.env.RDM_API_KEY || "").trim();
+  if (!apiKey) {
+    sendJson(res, 503, { error: "No National Rail key: add RDM_API_KEY to .env and restart the server", services: [] });
+    return;
+  }
+  const crs = (reqUrl.searchParams.get("crs") || "").toUpperCase();
+  const filterCrs = (reqUrl.searchParams.get("filterCrs") || "").toUpperCase();
+  const filterType = reqUrl.searchParams.get("filterType") === "from" ? "from" : "to";
+  const numRows = Math.min(Math.max(Number(reqUrl.searchParams.get("rows")) || 10, 1), 20);
+  if (!/^[A-Z]{3}$/.test(crs) || (filterCrs && !/^[A-Z]{3}$/.test(filterCrs))) {
+    sendJson(res, 400, { error: "crs and filterCrs must be 3-letter station codes", services: [] });
+    return;
+  }
+
+  const query = new URLSearchParams({ numRows: String(numRows) });
+  if (filterCrs) {
+    query.set("filterCrs", filterCrs);
+    query.set("filterType", filterType);
+  }
+  const url = `${LDB_BASE}/GetDepBoardWithDetails/${crs}?${query}`;
+  const cached = ldbCache.get(url);
+  if (cached && cached.expires > Date.now()) {
+    sendJson(res, 200, cached.payload);
+    return;
+  }
+  try {
+    const response = await fetch(url, { headers: { "x-apikey": apiKey, accept: "application/json" } });
+    if (!response.ok) throw new Error(`National Rail status ${response.status}`);
+    const payload = parseDepartureBoard(await response.json());
+    ldbCache.set(url, { payload, expires: Date.now() + LDB_TTL_MS });
+    sendJson(res, 200, payload);
+  } catch (err) {
+    if (cached) sendJson(res, 200, { ...cached.payload, stale: true });
+    else sendJson(res, 502, { error: err.message, services: [] });
+  }
+}
+
 function serveStaticFile(pathname, res) {
   const cleanPath = pathname === "/" ? "/index.html" : pathname;
   const resolved = path.normalize(path.join(__dirname, cleanPath));
@@ -414,6 +478,10 @@ const server = http.createServer(async (req, res) => {
   }
   if (reqUrl.pathname === "/api/fixtures") {
     await handleFixturesApi(res);
+    return;
+  }
+  if (reqUrl.pathname === "/api/national-rail") {
+    await handleNationalRailApi(reqUrl, res);
     return;
   }
   if (reqUrl.pathname === "/api/routes") {

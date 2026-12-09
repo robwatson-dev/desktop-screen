@@ -22,13 +22,10 @@
     <section class="card area-stations">
       <div class="card-header">
         <span class="card-title">Trains</span>
-        <div class="tabs" role="tablist" aria-label="Station groups">
-          <button class="tab is-active" role="tab" aria-selected="true" aria-controls="stationsHome" data-tab="home">Home</button>
-          <button class="tab" role="tab" aria-selected="false" aria-controls="stationsWork" data-tab="work">Work</button>
-        </div>
       </div>
       <div class="list tab-panel" id="stationsHome" role="tabpanel"></div>
       <div class="list tab-panel" id="stationsWork" role="tabpanel" hidden></div>
+      <div class="list tab-panel" id="stationsTn17" role="tabpanel" hidden></div>
     </section>
 
     <!-- 5. Buses (Both Directions: Green Street & St Dunstan's Road) -->
@@ -42,37 +39,46 @@
   </main>
 
   <!-- Fixed right sidebar: rotates Time & Weather (shown first), Premier League table and Fixtures, 10s each -->
-  <aside class="sidebar" aria-label="Time, weather and football">
-    <section class="card sidebar-panel is-active" id="sidebarTimeWeather" data-duration="10000">
-      <div class="card-header">
-        <span class="card-title">Time &amp; Weather</span>
-        <span class="card-sub">Open-Meteo</span>
-      </div>
-      <div class="list" id="timeWeather"></div>
-    </section>
+  <aside class="sidebar" aria-label="Train areas, time, weather and football">
+    <!-- Area tabs: switch which stations the Trains card shows -->
+    <div class="tabs sidebar-tabs" role="tablist" aria-label="Train areas">
+      <button class="tab is-active" role="tab" aria-selected="true" aria-controls="stationsHome" data-tab="home">E7</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="stationsWork" data-tab="work">W1</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="stationsTn17" data-tab="tn17">TN17</button>
+    </div>
 
-    <section class="card sidebar-panel" id="sidebarLeague" data-duration="10000" aria-hidden="true">
-      <div class="card-header">
-        <span class="card-title">Premier League</span>
-      </div>
-      <div id="leagueTable"></div>
-    </section>
+    <div class="sidebar-panels">
+      <section class="card sidebar-panel is-active" id="sidebarTimeWeather" data-duration="10000">
+        <div class="card-header">
+          <span class="card-title">Time &amp; Weather</span>
+          <span class="card-sub">Open-Meteo</span>
+        </div>
+        <div class="list" id="timeWeather"></div>
+      </section>
 
-    <section class="card sidebar-panel" id="sidebarFixtures" data-duration="10000" aria-hidden="true">
-      <div class="card-header">
-        <span class="card-title">Fixtures</span>
-      </div>
+      <section class="card sidebar-panel" id="sidebarLeague" data-duration="10000" aria-hidden="true">
+        <div class="card-header">
+          <span class="card-title">Premier League</span>
+        </div>
+        <div id="leagueTable"></div>
+      </section>
 
-      <div class="football-section">
-        <div class="football-heading">Liverpool: next 3</div>
-        <div id="liverpoolFixtures"></div>
-      </div>
+      <section class="card sidebar-panel" id="sidebarFixtures" data-duration="10000" aria-hidden="true">
+        <div class="card-header">
+          <span class="card-title">Fixtures</span>
+        </div>
 
-      <!-- Today, then Tomorrow if it has games: headings are rendered with the matches -->
-      <div class="football-section football-today">
-        <div id="dayMatches"></div>
-      </div>
-    </section>
+        <div class="football-section">
+          <div class="football-heading">Liverpool: next 3</div>
+          <div id="liverpoolFixtures"></div>
+        </div>
+
+        <!-- Today, then Tomorrow if it has games: headings are rendered with the matches -->
+        <div class="football-section football-today">
+          <div id="dayMatches"></div>
+        </div>
+      </section>
+    </div>
   </aside>
 
   <!-- 6. Fixed Bottom Scrolling News & Sport Ticker -->
