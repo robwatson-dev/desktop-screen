@@ -232,7 +232,8 @@ export async function updateStations() {
   }
 }
 
-// Wires up every tab bar on the page (Train / Bus, and E7 / W1 / TN17). Each bar only switches its own panels.
+// Wires up every tab bar on the page (Train / Bus, and E7 / W1 / TN17). Each bar only switches its own panels,
+// except the area bar, which switches trains and buses together.
 export function initStationTabs() {
   const bars = Array.from(document.querySelectorAll('.tabs[role="tablist"]'));
   bars.forEach((bar) => {
@@ -244,10 +245,15 @@ export function initStationTabs() {
         t.setAttribute("aria-selected", active ? "true" : "false");
         document.getElementById(t.getAttribute("aria-controls")).hidden = !active;
       });
+      // The area bar (E7 / W1 / TN17) also switches every other panel tagged with an area, e.g. buses.
+      if (bar.hasAttribute("data-switches-area")) {
+        document.querySelectorAll("[data-area]").forEach((el) => (el.hidden = el.dataset.area !== name));
+      }
     };
     tabs.forEach((t) => t.addEventListener("click", () => select(t.dataset.tab)));
-    // Open on a given tab with a URL hash, e.g. index.html#tn17 or #bus.
-    const fromHash = location.hash.slice(1).toLowerCase();
-    if (tabs.some((t) => t.dataset.tab === fromHash)) select(fromHash);
+    // Open on given tabs with a URL hash, e.g. index.html#tn17, #bus or #tn17,bus.
+    const wanted = location.hash.slice(1).toLowerCase().split(",");
+    const fromHash = tabs.find((t) => wanted.includes(t.dataset.tab));
+    if (fromHash) select(fromHash.dataset.tab);
   });
 }

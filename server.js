@@ -439,6 +439,58 @@ async function handleNationalRailApi(reqUrl, res) {
   }
 }
 
+// Bus departures outside London from bustimes.org (free, no key; it merges the Bus Open Data
+// Service with operators' live feeds). There is no JSON API for stop departures, so this reads
+// the departures table that its stop pages load. Cached for a minute to be a polite client.
+const BUSTIMES_TTL_MS = 60 * 1000;
+const bustimesCache = new Map();
+
+const cellText = (html = "") => decodeXmlEntities(html.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+
+function parseBustimesDepartures(html) {
+  // Only the first table: today's departures (a link to the next day follows it).
+  const body = html.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i)?.[1] || "";
+  return [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
+    .map((row) => [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((c) => c[1]))
+    .filter((cells) => cells.length >= 3)
+    .map((cells) => {
+      const time = (cell) => cellText(cell).match(/\b\d{2}:\d{2}\b/)?.[0] || null;
+      return {
+        route: cellText(cells[0]),
+        // The destination cell also holds the vehicle (fleet number and registration): drop that.
+        destination: cellText(cells[1].replace(/<div class="vehicle"[\s\S]*?<\/div>/i, "")),
+        scheduled: time(cells[2]),
+        expected: cells[3] ? time(cells[3]) : null // only present when the bus is tracked live
+      };
+    })
+    .filter((d) => d.route && d.scheduled);
+}
+
+async function handleBustimesApi(reqUrl, res) {
+  const stop = (reqUrl.searchParams.get("stop") || "").toUpperCase();
+  if (!/^[0-9A-Z]{6,14}$/.test(stop)) {
+    sendJson(res, 400, { error: "stop must be an ATCO stop code", departures: [] });
+    return;
+  }
+  const cached = bustimesCache.get(stop);
+  if (cached && cached.expires > Date.now()) {
+    sendJson(res, 200, cached.payload);
+    return;
+  }
+  try {
+    const response = await fetch(`https://bustimes.org/stops/${stop}/departures`, {
+      headers: { "User-Agent": "Mozilla/5.0 (desktop-screen wallboard)" }
+    });
+    if (!response.ok) throw new Error(`bustimes.org status ${response.status}`);
+    const payload = { departures: parseBustimesDepartures(await response.text()) };
+    bustimesCache.set(stop, { payload, expires: Date.now() + BUSTIMES_TTL_MS });
+    sendJson(res, 200, payload);
+  } catch (err) {
+    if (cached) sendJson(res, 200, { ...cached.payload, stale: true });
+    else sendJson(res, 502, { error: err.message, departures: [] });
+  }
+}
+
 function serveStaticFile(pathname, res) {
   const cleanPath = pathname === "/" ? "/index.html" : pathname;
   const resolved = path.normalize(path.join(__dirname, cleanPath));
@@ -482,6 +534,10 @@ const server = http.createServer(async (req, res) => {
   }
   if (reqUrl.pathname === "/api/national-rail") {
     await handleNationalRailApi(reqUrl, res);
+    return;
+  }
+  if (reqUrl.pathname === "/api/bus-departures") {
+    await handleBustimesApi(reqUrl, res);
     return;
   }
   if (reqUrl.pathname === "/api/routes") {

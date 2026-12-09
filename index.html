@@ -18,7 +18,7 @@
       <div class="list" id="flightsList"></div>
     </section>
 
-    <!-- 4. Transport: Train / Bus tabs. The E7 / W1 / TN17 tabs above the sidebar pick the train area. -->
+    <!-- 4. Transport: Train / Bus tabs. The E7 / W1 / TN17 tabs above the sidebar pick the area. -->
     <section class="card area-transport">
       <div class="card-header">
         <span class="card-title">Transport</span>
@@ -29,22 +29,24 @@
       </div>
 
       <div class="tab-panel" id="modeTrain" role="tabpanel">
-        <div class="list tab-panel" id="stationsHome" role="tabpanel"></div>
-        <div class="list tab-panel" id="stationsWork" role="tabpanel" hidden></div>
-        <div class="list tab-panel" id="stationsTn17" role="tabpanel" hidden></div>
+        <div class="list tab-panel" id="stationsHome" role="tabpanel" data-area="home"></div>
+        <div class="list tab-panel" id="stationsWork" role="tabpanel" data-area="work" hidden></div>
+        <div class="list tab-panel" id="stationsTn17" role="tabpanel" data-area="tn17" hidden></div>
       </div>
 
       <div class="tab-panel" id="modeBus" role="tabpanel" hidden>
-        <div class="card-sub bus-stops-note">Green St (25, 425, 68, 325, 58) &amp; St Dunstan's Rd (58, 330), both directions</div>
-        <div id="busesList"></div>
+        <!-- One panel per area; the E7 / W1 / TN17 tabs switch between them -->
+        <div class="tab-panel" id="busesHome" data-area="home"></div>
+        <div class="tab-panel" id="busesWork" data-area="work" hidden></div>
+        <div class="tab-panel" id="busesTn17" data-area="tn17" hidden></div>
       </div>
     </section>
   </main>
 
   <!-- Fixed right sidebar: rotates Time & Weather (shown first), Premier League table and Fixtures, 10s each -->
   <aside class="sidebar" aria-label="Train areas, time, weather and football">
-    <!-- Area tabs: switch which stations the Trains card shows -->
-    <div class="tabs sidebar-tabs" role="tablist" aria-label="Train areas">
+    <!-- Area tabs: switch the Transport card's trains and buses between areas -->
+    <div class="tabs sidebar-tabs" role="tablist" aria-label="Areas" data-switches-area>
       <button class="tab is-active" role="tab" aria-selected="true" aria-controls="stationsHome" data-tab="home">E7</button>
       <button class="tab" role="tab" aria-selected="false" aria-controls="stationsWork" data-tab="work">W1</button>
       <button class="tab" role="tab" aria-selected="false" aria-controls="stationsTn17" data-tab="tn17">TN17</button>

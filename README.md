@@ -2,7 +2,7 @@
 
 `npm start` (loads `.env`, needed for the TN17 trains). `node server.js` also works, without TN17.
 
-Open on a given tab with a hash, e.g. `http://localhost:3000/#tn17` or `#bus`.
+Open on given tabs with a hash, e.g. `http://localhost:3000/#tn17`, `#bus` or `#tn17,bus`.
 
 ## Flight Boards
 Will track flights overhead LHR and LYC plu anything else in the airspace
@@ -26,6 +26,15 @@ From
 - Tottenham Court Road
 
 ## Bus departures
+
+The Bus tab follows the E7 / W1 / TN17 tabs (stops are in `busStops` in `js/config.js`):
+
+- **E7**: Green St and St Dunstan's Rd, TfL live times.
+- **W1**: none yet.
+- **TN17**: route 5 towards Maidstone from Cranbrook, opp Congregational Church, via
+  bustimes.org (`/api/bus-departures`, 1 min cache). Live times when the bus is tracked,
+  otherwise the timetable, marked "sched". bustimes.org has no official departures API, so
+  this reads its stop page and could break if that page changes.
 
 
 ## Right-hand panel

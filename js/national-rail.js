@@ -1,32 +1,26 @@
 import { CONFIG } from "./config.js";
-import { setHtml, renderMutedRow, formatMinutesUntil } from "./dom.js";
+import { setHtml, renderMutedRow, formatMinutesUntil, minutesUntil, minutesLate, delayTag, DELAY_THRESHOLD_MIN } from "./dom.js";
 
 const SOUTHEASTERN = "#389cff";
 
-// Minutes from now (London time) until "HH:MM" today, allowing for times just past midnight.
-function minutesUntil(hhmm) {
-  const m = /^(\d{2}):(\d{2})$/.exec(hhmm || "");
-  if (!m) return null;
-  const [h, mm] = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-    .format(new Date())
-    .split(":")
-    .map(Number);
-  let diff = Number(m[1]) * 60 + Number(m[2]) - (h * 60 + mm);
-  if (diff < -720) diff += 1440;
-  if (diff > 720) diff -= 1440;
-  return diff;
+// Late by DELAY_THRESHOLD_MIN or more, or flagged "Delayed" by National Rail with no estimate yet.
+function delayOf(svc) {
+  if (svc.cancelled) return null;
+  if (/delayed/i.test(svc.etd || "")) return { mins: null };
+  const late = minutesLate(svc.std, svc.etd);
+  return late !== null && late >= DELAY_THRESHOLD_MIN ? { mins: late } : null;
 }
 
 // "12 min (17:52)" like the TfL rows, using the expected time when the train is running late.
-function renderTime(svc) {
+function renderTime(svc, delay) {
   if (svc.cancelled) return `<span class="dep-status is-bad">Cancelled</span> <span class="muted">(${svc.std})</span>`;
+  if (delay && delay.mins === null) return `${delayTag()} <span class="muted">(${svc.std})</span>`;
   const expected = /^\d{2}:\d{2}$/.test(svc.etd || "") ? svc.etd : svc.std;
   const mins = minutesUntil(expected);
   const when = mins === null ? "" : `${formatMinutesUntil(Math.max(0, mins) * 60)} `;
-  if (expected !== svc.std) {
-    return `${when}<span class="muted">(<s>${svc.std}</s> <span class="dep-status is-late">${expected}</span>)</span>`;
+  if (delay) {
+    return `${delayTag(delay.mins)} ${when}<span class="muted">(<s>${svc.std}</s> <span class="dep-status is-late">${expected}</span>)</span>`;
   }
-  if (/delayed/i.test(svc.etd || "")) return `<span class="dep-status is-late">Delayed</span> <span class="muted">(${svc.std})</span>`;
   return `${when}<span class="muted">(${svc.std})</span>`;
 }
 
@@ -35,12 +29,15 @@ function renderStation(st, data) {
     ? data.services
         .slice(0, st.limit || 8)
         .map(
-          (svc) => `
-            <div class="dep-item${svc.cancelled ? " is-cancelled" : ""}">
+          (svc) => {
+            const delay = delayOf(svc);
+            return `
+            <div class="dep-item${svc.cancelled ? " is-cancelled" : ""}${delay ? " is-delayed" : ""}">
               <span class="dep-dot" style="background:${SOUTHEASTERN};"></span>
               <span class="dep-dest">${svc.destination}${svc.platform ? ` <span class="muted">· Plat ${svc.platform}</span>` : ""}</span>
-              <span class="dep-time">${renderTime(svc)}</span>
-            </div>`
+              <span class="dep-time">${renderTime(svc, delay)}</span>
+            </div>`;
+          }
         )
         .join("")
     : `<div class="muted station-no-deps">No departures in the next couple of hours</div>`;

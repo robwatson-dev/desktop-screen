@@ -15,21 +15,35 @@ export const LINE_STYLES = {
 const DEFAULT_CONFIG = {
   tflAppKey: "",
   refreshIntervalMs: 60_000,
+  // area: which E7 / W1 / TN17 tab the stop shows under ("home" = E7, "work" = W1, "tn17").
+  // source: "tfl" (default, London) or "bustimes" (bustimes.org, for stops outside London).
+  // id is the stop's ATCO code (TfL calls it a NaPTAN id).
   busStops: [
     {
+      area: "home",
       id: "490007497W",
       label: "Green St (Towards Stratford)",
       routes: ["25", "425", "68", "325", "58"]
     },
     {
+      area: "home",
       id: "490007497E",
       label: "Green St (Towards Ilford)",
       routes: ["25", "425", "68", "325"]
     },
     {
+      area: "home",
       id: "490007497S",
       label: "St Dunstan's Rd (Towards Upton Park)",
       routes: ["58", "330"]
+    },
+    {
+      // The Maidstone-bound side of the road, so only buses towards Maidstone stop here.
+      area: "tn17",
+      source: "bustimes",
+      id: "2400A023550A",
+      label: "Cranbrook, opp Congregational Church (Towards Maidstone)",
+      routes: ["5"]
     }
   ],
   // tab: "home" splits each station Westbound | Eastbound; "work" splits every line by direction.
@@ -109,6 +123,8 @@ function normalizeBusStops(rawStops) {
             ? stop.routes
             : [];
       return {
+        area: stop.area || "home",
+        source: stop.source === "bustimes" ? "bustimes" : "tfl",
         id: stop.id.trim(),
         label: stop.label || stop.id.trim(),
         routes: new Set(rawRoutes.map((r) => String(r).trim()))
