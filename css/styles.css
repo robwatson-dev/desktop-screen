@@ -223,6 +223,101 @@ header h1 {
   box-shadow: inset 3px 0 0 #f87171;
 }
 
+/* Fixtures panel: Liverpool's next 3, then today's games */
+.football-section {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+}
+
+.football-today {
+  flex: 1 1 0;
+}
+
+#dayMatches {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.match-day + .match-day {
+  margin-top: 10px;
+}
+
+.football-heading {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--accent);
+  letter-spacing: 0.3px;
+}
+
+.match-group-title {
+  font-size: 0.7rem;
+  color: var(--muted);
+  margin: 4px 0 1px;
+}
+
+.match-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* .match-row sets display, so [hidden] needs restating for the "+N more" trimming to work */
+.match-row[hidden] {
+  display: none;
+}
+
+.match-row.is-lfc {
+  color: #f87171;
+  font-weight: 600;
+}
+
+.match-comp {
+  flex: 0 0 4.4em;
+  white-space: nowrap;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.match-teams {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.match-when {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.match-score {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.match-score.is-live {
+  color: var(--accent-2);
+}
+
+.match-detail {
+  font-size: 0.72rem;
+}
+
+.match-more {
+  margin-top: 2px;
+}
+
 @media (max-width: 720px) {
   .grid {
     margin-right: 0;

@@ -1,7 +1,7 @@
 import { CONFIG } from "./config.js";
 import { setHtml } from "./dom.js";
 import { renderTimeWeather, updateWeather } from "./time-weather.js";
-import { updatePremierLeague } from "./premier-league.js";
+import { updatePremierLeague, updateFixtures } from "./premier-league.js";
 import { updateFlights } from "./flights.js";
 import { updateStations, initStationTabs } from "./tfl-stations.js";
 import { updateBuses } from "./tfl-buses.js";
@@ -12,6 +12,7 @@ async function refreshAll() {
   await Promise.all([
     updateWeather(),
     updatePremierLeague(),
+    updateFixtures(),
     updateFlights(),
     updateStations(),
     updateBuses(),

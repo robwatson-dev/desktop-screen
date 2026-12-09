@@ -41,9 +41,9 @@
     </section>
   </main>
 
-  <!-- Fixed right sidebar: rotates Time & Weather (30s, shown first) and the Premier League table (20s) -->
-  <aside class="sidebar" aria-label="Time, weather and Premier League table">
-    <section class="card sidebar-panel is-active" id="sidebarTimeWeather" data-duration="30000">
+  <!-- Fixed right sidebar: rotates Time & Weather (shown first), Premier League table and Fixtures, 10s each -->
+  <aside class="sidebar" aria-label="Time, weather and football">
+    <section class="card sidebar-panel is-active" id="sidebarTimeWeather" data-duration="10000">
       <div class="card-header">
         <span class="card-title">Time &amp; Weather</span>
         <span class="card-sub">Open-Meteo</span>
@@ -51,11 +51,27 @@
       <div class="list" id="timeWeather"></div>
     </section>
 
-    <section class="card sidebar-panel" id="sidebarLeague" data-duration="20000" aria-hidden="true">
+    <section class="card sidebar-panel" id="sidebarLeague" data-duration="10000" aria-hidden="true">
       <div class="card-header">
         <span class="card-title">Premier League</span>
       </div>
       <div id="leagueTable"></div>
+    </section>
+
+    <section class="card sidebar-panel" id="sidebarFixtures" data-duration="10000" aria-hidden="true">
+      <div class="card-header">
+        <span class="card-title">Fixtures</span>
+      </div>
+
+      <div class="football-section">
+        <div class="football-heading">Liverpool: next 3</div>
+        <div id="liverpoolFixtures"></div>
+      </div>
+
+      <!-- Today, then Tomorrow if it has games: headings are rendered with the matches -->
+      <div class="football-section football-today">
+        <div id="dayMatches"></div>
+      </div>
     </section>
   </aside>
 

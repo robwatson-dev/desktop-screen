@@ -20,9 +20,9 @@ From
 
 ## Right-hand panel
 
-Rotates between two views. Time & Weather shows first on load.
+Rotates between three views every 10 seconds. Time & Weather shows first on load.
 
-### Time & Weather (30s)
+### Time & Weather
 Local time and current weather (Open-Meteo) for each place in `places` in `js/config.js`:
 
 - London
@@ -31,8 +31,17 @@ Local time and current weather (Open-Meteo) for each place in `places` in `js/co
 - Wellington
 - Tokyo
 
-### Premier League table (20s)
-Live table from ESPN's public standings feed, via `/api/premier-league` (cached 10 min).
-Top 4 marked blue, bottom 3 red.
+### Premier League
+Table from ESPN's public (unofficial, keyless) standings feed (`/api/premier-league`, 10 min cache).
+Top 4 blue, bottom 3 red.
+
+### Fixtures
+Also from ESPN, via `/api/fixtures`:
+
+- Liverpool's next 3 fixtures, all competitions (30 min cache).
+- Today's games in the Premier League, Champions League, Europa League, Conference League,
+  FA Cup and League Cup, with live scores (2 min cache).
+- Tomorrow's games in the same competitions, if there are any (30 min cache).
+- If they don't all fit, tomorrow's are cut first and the list ends with "+N more".
 
 ## News Headlines

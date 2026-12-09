@@ -175,10 +175,49 @@ async function handleRoutesApi(reqUrl, res) {
   sendJson(res, 200, { routes });
 }
 
-// Premier League table from ESPN's public (unofficial, keyless) standings feed, cached for 10 minutes.
-const LEAGUE_URL = "https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings";
-const LEAGUE_TTL_MS = 10 * 60 * 1000;
-let leagueCache = null;
+// Football data from ESPN's public (unofficial, keyless) feeds, each cached so ESPN is only hit occasionally.
+const ESPN = "https://site.api.espn.com/apis";
+const LEAGUE_URL = `${ESPN}/v2/sports/soccer/eng.1/standings`;
+const LIVERPOOL_ESPN_ID = 364;
+const LIVERPOOL_URL = `${ESPN}/site/v2/sports/soccer/all/teams/${LIVERPOOL_ESPN_ID}/schedule?fixture=true`;
+// Competitions shown under "Today" and "Tomorrow", in display order.
+const MATCH_COMPETITIONS = [
+  { slug: "eng.1", label: "Premier League" },
+  { slug: "uefa.champions", label: "Champions League" },
+  { slug: "uefa.europa", label: "Europa League" },
+  { slug: "uefa.europa.conf", label: "Conference League" },
+  { slug: "eng.fa", label: "FA Cup" },
+  { slug: "eng.league_cup", label: "League Cup" }
+];
+const COMPETITION_SHORT = {
+  "Premier League": "PL",
+  "English Premier League": "PL",
+  "UEFA Champions League": "UCL",
+  "UEFA Europa League": "UEL",
+  "UEFA Conference League": "UECL",
+  "FA Cup": "FA Cup",
+  "English FA Cup": "FA Cup",
+  "Carabao Cup": "EFL Cup",
+  "English Carabao Cup": "EFL Cup"
+};
+
+const ESPN_CACHE = new Map();
+
+// Fetches JSON from ESPN with a per-URL cache. If ESPN fails, returns the last good copy if there is one.
+async function fetchEspn(url, ttlMs) {
+  const cached = ESPN_CACHE.get(url);
+  if (cached && cached.expires > Date.now()) return cached.data;
+  try {
+    const response = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 Wallboard/1.0" } });
+    if (!response.ok) throw new Error(`ESPN status ${response.status}`);
+    const data = await response.json();
+    ESPN_CACHE.set(url, { data, expires: Date.now() + ttlMs });
+    return data;
+  } catch (err) {
+    if (cached) return cached.data;
+    throw err;
+  }
+}
 
 function parseStandings(data) {
   const entries = data?.children?.[0]?.standings?.entries || [];
@@ -197,24 +236,83 @@ function parseStandings(data) {
     .sort((a, b) => (a.position ?? 99) - (b.position ?? 99));
 }
 
+// One match in a shape the client can render: kickoff, teams, score and state (pre / in / post).
+function parseMatch(event) {
+  const comp = event?.competitions?.[0] || {};
+  const status = comp.status?.type || event?.status?.type || {};
+  const side = (homeAway) => {
+    const c = (comp.competitors || []).find((x) => x.homeAway === homeAway) || {};
+    const score = c.score?.displayValue ?? c.score;
+    return { team: c.team?.shortDisplayName || c.team?.displayName || "?", id: String(c.team?.id || ""), score: score ?? null };
+  };
+  return {
+    kickoff: event.date,
+    home: side("home"),
+    away: side("away"),
+    state: status.state || "pre",
+    detail: status.shortDetail || status.description || ""
+  };
+}
+
+// YYYYMMDD for today in London (plus addDays), as ESPN's scoreboard expects.
+function londonDateKey(addDays = 0) {
+  const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(new Date())
+    .split("-")
+    .map(Number);
+  // Do the day arithmetic in UTC so clock changes can't skip or repeat a day.
+  return new Date(Date.UTC(y, m - 1, d + addDays)).toISOString().slice(0, 10).replaceAll("-", "");
+}
+
+// Every listed competition's games on one day, grouped by competition. Competitions with no games are left out.
+async function matchesOnDay(dateKey, ttlMs) {
+  const results = await Promise.allSettled(
+    MATCH_COMPETITIONS.map((c) => fetchEspn(`${ESPN}/site/v2/sports/soccer/${c.slug}/scoreboard?dates=${dateKey}`, ttlMs))
+  );
+  return MATCH_COMPETITIONS.map((c, i) => {
+    const r = results[i];
+    if (r.status !== "fulfilled") return { competition: c.label, error: true, matches: [] };
+    const matches = (r.value.events || []).map(parseMatch).sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
+    return { competition: c.label, matches };
+  }).filter((g) => g.matches.length || g.error);
+}
+
 async function handleLeagueApi(res) {
-  if (leagueCache && leagueCache.expires > Date.now()) {
-    sendJson(res, 200, leagueCache.payload);
-    return;
-  }
   try {
-    const response = await fetch(LEAGUE_URL, { headers: { "User-Agent": "Mozilla/5.0 Wallboard/1.0" } });
-    if (!response.ok) throw new Error(`Upstream status ${response.status}`);
-    const table = parseStandings(await response.json());
+    const table = parseStandings(await fetchEspn(LEAGUE_URL, 10 * 60 * 1000));
     if (!table.length) throw new Error("No standings returned");
-    const payload = { table, updatedAt: new Date().toISOString() };
-    leagueCache = { payload, expires: Date.now() + LEAGUE_TTL_MS };
-    sendJson(res, 200, payload);
+    sendJson(res, 200, { table });
   } catch (err) {
-    // Serve the last good table rather than nothing.
-    if (leagueCache) sendJson(res, 200, { ...leagueCache.payload, stale: true });
-    else sendJson(res, 502, { error: err.message, table: [] });
+    sendJson(res, 502, { error: err.message, table: [] });
   }
+}
+
+async function handleFixturesApi(res) {
+  const [liverpoolResult, today, tomorrow] = await Promise.allSettled([
+    fetchEspn(LIVERPOOL_URL, 30 * 60 * 1000),
+    // Short cache today so live scores stay fresh; tomorrow only needs kick-off times.
+    matchesOnDay(londonDateKey(0), 2 * 60 * 1000),
+    matchesOnDay(londonDateKey(1), 30 * 60 * 1000)
+  ]);
+
+  const liverpool =
+    liverpoolResult.status === "fulfilled"
+      ? (liverpoolResult.value.events || [])
+          .filter((e) => e?.competitions?.[0]?.status?.type?.completed !== true)
+          .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))
+          .slice(0, 3)
+          .map((e) => {
+            const name = e.league?.name || e.league?.shortName || "";
+            return { ...parseMatch(e), competition: COMPETITION_SHORT[name] || e.league?.abbreviation || name };
+          })
+      : null;
+
+  // Today is always listed (so "no games today" can be said); tomorrow only if it has games.
+  const days = [{ label: "Today", groups: today.status === "fulfilled" ? today.value : [] }];
+  const tomorrowGroups = tomorrow.status === "fulfilled" ? tomorrow.value : [];
+  if (tomorrowGroups.some((g) => g.matches.length)) days.push({ label: "Tomorrow", groups: tomorrowGroups });
+
+  sendJson(res, 200, { liverpool, liverpoolId: String(LIVERPOOL_ESPN_ID), days });
 }
 
 function serveStaticFile(pathname, res) {
@@ -252,6 +350,10 @@ const server = http.createServer(async (req, res) => {
   }
   if (reqUrl.pathname === "/api/premier-league") {
     await handleLeagueApi(res);
+    return;
+  }
+  if (reqUrl.pathname === "/api/fixtures") {
+    await handleFixturesApi(res);
     return;
   }
   if (reqUrl.pathname === "/api/routes") {
