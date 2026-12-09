@@ -1,10 +1,12 @@
 export const LINE_STYLES = {
+  bakerloo: { name: "Bakerloo", bg: "#b36305", fg: "#ffffff" },
   central: { name: "Central", bg: "#dc241f", fg: "#ffffff" },
   jubilee: { name: "Jubilee", bg: "#a1a5a7", fg: "#0b0f17" },
   northern: { name: "Northern", bg: "#000000", fg: "#ffffff", border: "#64748b" },
   district: { name: "District", bg: "#007d32", fg: "#ffffff" },
   "hammersmith-city": { name: "H&C", bg: "#f4a9be", fg: "#0b0f17" },
   elizabeth: { name: "Elizabeth", bg: "#773dbd", fg: "#ffffff" },
+  victoria: { name: "Victoria", bg: "#0098d4", fg: "#ffffff" },
   suffragette: { name: "Suffragette", bg: "#5bbd72", fg: "#0b0f17" },
   mildmay: { name: "Mildmay", bg: "#437ec1", fg: "#ffffff" },
   dlr: { name: "DLR", bg: "#00afad", fg: "#0b0f17" }
@@ -45,7 +47,8 @@ const DEFAULT_CONFIG = {
     },
     { name: "Woodgrange Park", tab: "home", naptanIds: ["910GWDGRNPK"], modes: ["suffragette"] },
     { name: "Upton Park", tab: "home", naptanIds: ["940GZZLUUPK"], modes: ["district", "hammersmith-city"] },
-    { name: "Tottenham Court Rd", tab: "work", naptanIds: ["940GZZLUTCR", "910GTOTCTRD"], modes: ["central", "northern", "elizabeth"] }
+    { name: "Tottenham Court Rd", tab: "work", naptanIds: ["940GZZLUTCR", "910GTOTCTRD"], modes: ["central", "northern", "elizabeth"] },
+    { name: "Oxford Circus", tab: "work", naptanIds: ["940GZZLUOXC"], modes: ["bakerloo", "central", "victoria"] }
   ],
   clocks: [
     { label: "London", tz: "Europe/London" },
