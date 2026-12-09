@@ -3,9 +3,10 @@ export const LINE_STYLES = {
   jubilee: { name: "Jubilee", bg: "#a1a5a7", fg: "#0b0f17" },
   northern: { name: "Northern", bg: "#000000", fg: "#ffffff", border: "#64748b" },
   district: { name: "District", bg: "#007d32", fg: "#ffffff" },
-  "hammersmith-and-city": { name: "H&C", bg: "#f4a9be", fg: "#0b0f17" },
+  "hammersmith-city": { name: "H&C", bg: "#f4a9be", fg: "#0b0f17" },
   elizabeth: { name: "Elizabeth", bg: "#773dbd", fg: "#ffffff" },
-  overground: { name: "Overground", bg: "#ef7b10", fg: "#0b0f17" },
+  suffragette: { name: "Suffragette", bg: "#5bbd72", fg: "#0b0f17" },
+  mildmay: { name: "Mildmay", bg: "#437ec1", fg: "#ffffff" },
   dlr: { name: "DLR", bg: "#00afad", fg: "#0b0f17" }
 };
 
@@ -29,13 +30,22 @@ const DEFAULT_CONFIG = {
       routes: ["58", "330"]
     }
   ],
+  // tab: "home" splits each station Westbound | Eastbound; "work" splits every line by direction.
+  // limit: trains shown per direction (default 4).
+  // terminatingBound: direction trains that terminate here leave in (Jubilee/Mildmay at Stratford).
   stations: [
-    { name: "Forest Gate", naptanIds: ["910GFORSTGT"], modes: ["elizabeth"] },
-    { name: "Stratford", naptanIds: ["940GZZLUSTD", "910GSTFD"], modes: ["central", "jubilee", "elizabeth", "dlr"] },
-    { name: "Woodgrange Park", naptanIds: ["910GWDGRNPK"], modes: ["overground"] },
-    { name: "Wanstead Park", naptanIds: ["910GWNSTDPK"], modes: ["overground"] },
-    { name: "Upton Park", naptanIds: ["940GZZLUUPK"], modes: ["district", "hammersmith-and-city"] },
-    { name: "Tottenham Court Rd", naptanIds: ["940GZZLUTCR", "910GTCTRD"], modes: ["central", "northern", "elizabeth"] }
+    { name: "Forest Gate", tab: "home", naptanIds: ["910GFRSTGT"], modes: ["elizabeth"] },
+    {
+      name: "Stratford",
+      tab: "home",
+      naptanIds: ["940GZZLUSTD", "910GSTFD"],
+      modes: ["central", "jubilee", "elizabeth", "mildmay"],
+      terminatingBound: "Westbound",
+      limit: 8
+    },
+    { name: "Woodgrange Park", tab: "home", naptanIds: ["910GWDGRNPK"], modes: ["suffragette"] },
+    { name: "Upton Park", tab: "home", naptanIds: ["940GZZLUUPK"], modes: ["district", "hammersmith-city"] },
+    { name: "Tottenham Court Rd", tab: "work", naptanIds: ["940GZZLUTCR", "910GTOTCTRD"], modes: ["central", "northern", "elizabeth"] }
   ],
   clocks: [
     { label: "London", tz: "Europe/London" },

@@ -50,9 +50,17 @@ async function fetchStationArrivals(naptanIds = []) {
       }
     })
   );
+  const seen = new Set();
   return responses
     .flat()
     .filter((a) => typeof a.timeToStation === "number")
+    // Terminating trains (e.g. Jubilee at Stratford) are listed once per platform: keep one.
+    .filter((a) => {
+      const key = a.vehicleId ? `${a.lineId}|${a.vehicleId}` : a.id;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .sort((a, b) => a.timeToStation - b.timeToStation);
 }
 
@@ -70,47 +78,155 @@ function renderLineBadges(modes, statusByLine) {
     .join("");
 }
 
-function renderDepartureList(arrivals) {
+// TfL only puts direction in tube platform names ("Westbound - Platform 3"). Rail lines need
+// the destination: their inbound/outbound flag is inconsistent (e.g. Elizabeth at Stratford).
+const EAST_DESTINATIONS = {
+  elizabeth: /Shenfield|Gidea Park|Romford|Harold Wood|Brentwood|Abbey Wood|Ilford|Chadwell Heath/i,
+  suffragette: /Barking/i
+};
+
+function directionOf(arrival, station) {
+  const fromPlatform = /^(North|South|East|West)bound/i.exec(arrival.platformName || "");
+  if (fromPlatform) return `${fromPlatform[1][0].toUpperCase()}${fromPlatform[1].slice(1).toLowerCase()}bound`;
+
+  const dest = arrival.destinationName || "";
+  if (station.terminatingBound && dest.toLowerCase().includes(station.name.toLowerCase())) {
+    return station.terminatingBound;
+  }
+  const eastRe = EAST_DESTINATIONS[arrival.lineId];
+  if (eastRe) return eastRe.test(dest) ? "Eastbound" : "Westbound";
+  return null;
+}
+
+function cleanDestination(arrival, station) {
+  const dest = arrival.destinationName || arrival.towards || "Service";
+  // Trains terminating here (Jubilee/Mildmay at Stratford) reverse and head out again.
+  if (station.terminatingBound && dest.toLowerCase().includes(station.name.toLowerCase())) {
+    return `${getLineStyle(arrival.lineId).name} line`;
+  }
+  return dest.replace(/\s+(Underground|Rail|DLR) Station$/i, "").replace(/\s+\(.*\)$/, "");
+}
+
+function renderDepartureList(arrivals, station, limit) {
   if (!arrivals.length) {
     return `<div class="muted station-no-deps">No live departure predictions available</div>`;
   }
   return arrivals
-    .slice(0, 4)
+    .slice(0, limit)
     .map((dep) => {
       const style = getLineStyle(dep.lineId);
-      const dest = (dep.destinationName || dep.towards || "Service").replace(/\s+Underground Station$/i, "");
       const minsText = formatMinutesUntil(dep.timeToStation);
       const exactClock = formatClockDeparture(dep.expectedArrival, dep.timeToStation);
       return `
         <div class="dep-item">
           <span class="dep-dot" style="background:${style.bg};"></span>
-          <span class="dep-dest">${dest}</span>
+          <span class="dep-dest">${cleanDestination(dep, station)}</span>
           <span class="dep-time">${minsText} <span class="muted">(${exactClock})</span></span>
         </div>`;
     })
     .join("");
 }
 
+function renderStationHeader(st, statusByLine) {
+  return `
+    <div class="station-top">
+      <strong>${st.name}</strong>
+      <div class="station-lines">${renderLineBadges(st.modes, statusByLine)}</div>
+    </div>`;
+}
+
+// Home: one card per station, all lines together, split Westbound | Eastbound.
+function renderHomeStation(st, arrivals, statusByLine) {
+  const cols = ["Westbound", "Eastbound"]
+    .map(
+      (bound) => `
+        <div class="dir-col">
+          <div class="dir-heading">${bound}</div>
+          ${renderDepartureList(arrivals.filter((a) => directionOf(a, st) === bound), st, st.limit || 4)}
+        </div>`
+    )
+    .join("");
+  return `
+    <div class="station-card">
+      ${renderStationHeader(st, statusByLine)}
+      <div class="station-deps work-dirs">${cols}</div>
+    </div>`;
+}
+
+// Work: each line split into its two directions, side by side.
+const DIRECTION_PAIRS = [
+  ["Northbound", "Southbound"],
+  ["Eastbound", "Westbound"]
+];
+
+function renderWorkStation(st, arrivals, statusByLine) {
+  const lines = st.modes.map((lineId) => {
+    const lineArrivals = arrivals.filter((a) => a.lineId === lineId);
+    const bounds = lineArrivals.map((a) => directionOf(a, st));
+    const pair = DIRECTION_PAIRS.find((p) => bounds.some((b) => p.includes(b))) || DIRECTION_PAIRS[1];
+    const style = getLineStyle(lineId);
+    const status = statusByLine.get(lineId) || "Good Service";
+    const borderCss = style.border ? `border: 1px solid ${style.border};` : "";
+
+    const cols = pair
+      .map(
+        (bound) => `
+          <div class="dir-col">
+            <div class="dir-heading">${bound}</div>
+            ${renderDepartureList(lineArrivals.filter((a) => directionOf(a, st) === bound), st, 3)}
+          </div>`
+      )
+      .join("");
+
+    return `
+      <div class="station-card">
+        <div class="station-top">
+          <span class="tfl-line-badge" style="background:${style.bg};color:${style.fg};${borderCss}">
+            ${style.name}: ${status}
+          </span>
+        </div>
+        <div class="station-deps work-dirs">${cols}</div>
+      </div>`;
+  });
+
+  return `<div class="work-station-name"><strong>${st.name}</strong></div>${lines.join("")}`;
+}
+
 export async function updateStations() {
   try {
     const statusByLine = await fetchLineStatuses();
 
-    const cardsHtml = await Promise.all(
+    const rendered = await Promise.all(
       CONFIG.stations.map(async (st) => {
         const arrivals = await fetchStationArrivals(st.naptanIds);
-        return `
-          <div class="station-card">
-            <div class="station-top">
-              <strong>${st.name}</strong>
-              <div class="station-lines">${renderLineBadges(st.modes, statusByLine)}</div>
-            </div>
-            <div class="station-deps">${renderDepartureList(arrivals)}</div>
-          </div>`;
+        const tab = st.tab === "work" ? "work" : "home";
+        const html =
+          tab === "work"
+            ? renderWorkStation(st, arrivals, statusByLine)
+            : renderHomeStation(st, arrivals, statusByLine);
+        return { tab, html };
       })
     );
 
-    setHtml("stationsList", cardsHtml.join(""));
+    const byTab = (tab) => rendered.filter((r) => r.tab === tab).map((r) => r.html).join("");
+    setHtml("stationsHome", byTab("home") || renderMutedRow("No home stations configured"));
+    setHtml("stationsWork", byTab("work") || renderMutedRow("No work stations configured"));
   } catch (err) {
-    setHtml("stationsList", renderMutedRow(`Station feed error: ${err.message}`));
+    const msg = renderMutedRow(`Station feed error: ${err.message}`);
+    setHtml("stationsHome", msg);
+    setHtml("stationsWork", msg);
   }
+}
+
+export function initStationTabs() {
+  const tabs = Array.from(document.querySelectorAll(".tabs .tab"));
+  const select = (name) => {
+    tabs.forEach((t) => {
+      const active = t.dataset.tab === name;
+      t.classList.toggle("is-active", active);
+      t.setAttribute("aria-selected", active ? "true" : "false");
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !active;
+    });
+  };
+  tabs.forEach((t) => t.addEventListener("click", () => select(t.dataset.tab)));
 }

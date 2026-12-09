@@ -22,9 +22,13 @@
     <section class="card area-stations">
       <div class="card-header">
         <span class="card-title">TfL Stations</span>
-        <span class="card-sub">6 Selected Hubs</span>
+        <div class="tabs" role="tablist" aria-label="Station groups">
+          <button class="tab is-active" role="tab" aria-selected="true" aria-controls="stationsHome" data-tab="home">Home</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="stationsWork" data-tab="work">Work</button>
+        </div>
       </div>
-      <div class="list" id="stationsList"></div>
+      <div class="list tab-panel" id="stationsHome" role="tabpanel"></div>
+      <div class="list tab-panel" id="stationsWork" role="tabpanel" hidden></div>
     </section>
 
     <!-- 5. Buses (Both Directions: Green Street & St Dunstan's Road) -->
