@@ -18,17 +18,17 @@ const DEFAULT_CONFIG = {
   busStops: [
     {
       id: "490007497W",
-      label: "Green St — Dir 1 (W / Stratford & West)",
+      label: "Green St (Towards Stratford)",
       routes: ["25", "425", "68", "325", "58"]
     },
     {
       id: "490007497E",
-      label: "Green St — Dir 2 (E / Ilford & North)",
+      label: "Green St (Towards Ilford)",
       routes: ["25", "425", "68", "325"]
     },
     {
       id: "490007497S",
-      label: "St Dunstan's Rd — Southbound (East Ham / Pontoon Dock)",
+      label: "St Dunstan's Rd (Towards Upton Park)",
       routes: ["58", "330"]
     }
   ],
