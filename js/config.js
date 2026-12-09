@@ -16,21 +16,16 @@ const DEFAULT_CONFIG = {
     {
       id: "490007497W",
       label: "Green St — Dir 1 (W / Stratford & West)",
-      routes: ["25", "425", "68", "352", "58"]
+      routes: ["25", "425", "68", "325", "58"]
     },
     {
       id: "490007497E",
       label: "Green St — Dir 2 (E / Ilford & North)",
-      routes: ["25", "425", "68", "352", "58"]
+      routes: ["25", "425", "68", "325"]
     },
     {
       id: "490007497S",
       label: "St Dunstan's Rd — Southbound (East Ham / Pontoon Dock)",
-      routes: ["58", "330"]
-    },
-    {
-      id: "490007497N",
-      label: "St Dunstan's Rd — Northbound (Walthamstow / Wanstead Park)",
       routes: ["58", "330"]
     }
   ],
