@@ -18,6 +18,7 @@ const MIME_TYPES = {
 const RSS_FEEDS = [
   {
     source: "Guardian News",
+    liveIsBreaking: true,
     url: "https://www.theguardian.com/uk-news/rss",
     fallbackUrl: "https://www.theguardian.com/uk-news"
   },
@@ -28,6 +29,7 @@ const RSS_FEEDS = [
   },
   {
     source: "BBC News",
+    liveIsBreaking: true,
     url: "https://feeds.bbci.co.uk/news/rss.xml",
     fallbackUrl: "https://www.bbc.co.uk/news"
   },
@@ -49,17 +51,35 @@ function decodeXmlEntities(str = "") {
     .trim();
 }
 
-function parseRssItems(xml, source, fallbackUrl, limit = 2) {
+// RSS has no breaking flag. Treat a story as breaking if it was published in the last hour,
+// says "breaking", or (news feeds only, not sport) links to live coverage,
+// e.g. bbc.co.uk/news/live/... or a Guardian live blog.
+const BREAKING_WINDOW_MS = 60 * 60 * 1000;
+
+function isBreaking({ title, description, link, publishedAt }, liveIsBreaking) {
+  const published = Date.parse(publishedAt || "");
+  if (!Number.isNaN(published) && Date.now() - published <= BREAKING_WINDOW_MS) return true;
+  if (/\bbreaking\b/i.test(`${title} ${description}`)) return true;
+  return Boolean(liveIsBreaking) && /\/live\//i.test(link);
+}
+
+function parseRssItems(xml, feed, limit = 2) {
+  const { source, fallbackUrl, liveIsBreaking } = feed;
   const itemMatches = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0, limit);
   return itemMatches.map((m) => {
     const block = m[1];
     const titleMatch = block.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
     const linkMatch = block.match(/<link\b[^>]*>([\s\S]*?)<\/link>/i);
-    return {
+    const descMatch = block.match(/<description\b[^>]*>([\s\S]*?)<\/description>/i);
+    const dateMatch = block.match(/<pubDate\b[^>]*>([\s\S]*?)<\/pubDate>/i);
+    const item = {
       source,
       title: decodeXmlEntities(titleMatch?.[1] || "Headline"),
-      link: decodeXmlEntities(linkMatch?.[1] || fallbackUrl)
+      link: decodeXmlEntities(linkMatch?.[1] || fallbackUrl),
+      publishedAt: dateMatch?.[1]?.trim() || null
     };
+    const description = decodeXmlEntities(descMatch?.[1] || "");
+    return { ...item, breaking: isBreaking({ ...item, description }, liveIsBreaking) };
   });
 }
 
@@ -81,13 +101,15 @@ async function handleNewsApi(res) {
         });
         if (!response.ok) return [];
         const xml = await response.text();
-        return parseRssItems(xml, feed.source, feed.fallbackUrl, 2);
+        return parseRssItems(xml, feed, 2);
       } catch {
         return [];
       }
     })
   );
-  sendJson(res, 200, { items: results.flat() });
+  // Breaking stories go to the front of the ticker.
+  const items = results.flat();
+  sendJson(res, 200, { items: [...items.filter((i) => i.breaking), ...items.filter((i) => !i.breaking)] });
 }
 
 async function handleFlightsApi(reqUrl, res) {

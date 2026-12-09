@@ -5,8 +5,8 @@ function renderTickerItems(items) {
   return items
     .map(
       (it) => `
-        <a class="ticker-item" href="${it.link}" target="_blank" rel="noopener">
-          <span class="source-tag">${it.source}</span>${it.title}
+        <a class="ticker-item${it.breaking ? " is-breaking" : ""}" href="${it.link}" target="_blank" rel="noopener">
+          ${it.breaking ? `<span class="breaking-tag">Breaking</span>` : ""}<span class="source-tag">${it.source}</span>${it.title}
         </a>`
     )
     .join("");

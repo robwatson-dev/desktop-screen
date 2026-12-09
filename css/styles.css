@@ -570,3 +570,32 @@ header h1 {
 .work-dirs .dir-col {
   min-width: 0;
 }
+
+/* Breaking news in the ticker: yellow highlight, black text */
+.ticker-item.is-breaking {
+  background: #facc15;
+  color: #000000;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.ticker-item.is-breaking:hover {
+  color: #000000;
+  background: #fde047;
+}
+
+.ticker-item.is-breaking .source-tag {
+  color: #000000;
+}
+
+.breaking-tag {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-right: 8px;
+  padding: 1px 5px;
+  border: 1px solid #000000;
+  border-radius: 3px;
+}
