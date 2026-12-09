@@ -18,23 +18,26 @@
       <div class="list" id="flightsList"></div>
     </section>
 
-    <!-- 4. TfL Stations -->
-    <section class="card area-stations">
+    <!-- 4. Transport: Train / Bus tabs. The E7 / W1 / TN17 tabs above the sidebar pick the train area. -->
+    <section class="card area-transport">
       <div class="card-header">
-        <span class="card-title">Trains</span>
+        <span class="card-title">Transport</span>
+        <div class="tabs" role="tablist" aria-label="Transport mode">
+          <button class="tab is-active" role="tab" aria-selected="true" aria-controls="modeTrain" data-tab="train">Train</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="modeBus" data-tab="bus">Bus</button>
+        </div>
       </div>
-      <div class="list tab-panel" id="stationsHome" role="tabpanel"></div>
-      <div class="list tab-panel" id="stationsWork" role="tabpanel" hidden></div>
-      <div class="list tab-panel" id="stationsTn17" role="tabpanel" hidden></div>
-    </section>
 
-    <!-- 5. Buses (Both Directions: Green Street & St Dunstan's Road) -->
-    <section class="card area-buses">
-      <div class="card-header">
-        <span class="card-title">Local Buses (Both Directions)</span>
-        <span class="card-sub">Green St (25, 425, 68, 325, 58) &amp; St Dunstan's Rd (58, 330)</span>
+      <div class="tab-panel" id="modeTrain" role="tabpanel">
+        <div class="list tab-panel" id="stationsHome" role="tabpanel"></div>
+        <div class="list tab-panel" id="stationsWork" role="tabpanel" hidden></div>
+        <div class="list tab-panel" id="stationsTn17" role="tabpanel" hidden></div>
       </div>
-      <div id="busesList"></div>
+
+      <div class="tab-panel" id="modeBus" role="tabpanel" hidden>
+        <div class="card-sub bus-stops-note">Green St (25, 425, 68, 325, 58) &amp; St Dunstan's Rd (58, 330), both directions</div>
+        <div id="busesList"></div>
+      </div>
     </section>
   </main>
 

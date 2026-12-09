@@ -232,18 +232,22 @@ export async function updateStations() {
   }
 }
 
+// Wires up every tab bar on the page (Train / Bus, and E7 / W1 / TN17). Each bar only switches its own panels.
 export function initStationTabs() {
-  const tabs = Array.from(document.querySelectorAll(".tabs .tab"));
-  const select = (name) => {
-    tabs.forEach((t) => {
-      const active = t.dataset.tab === name;
-      t.classList.toggle("is-active", active);
-      t.setAttribute("aria-selected", active ? "true" : "false");
-      document.getElementById(t.getAttribute("aria-controls")).hidden = !active;
-    });
-  };
-  tabs.forEach((t) => t.addEventListener("click", () => select(t.dataset.tab)));
-  // Open on a given area with a URL hash, e.g. index.html#tn17.
-  const fromHash = location.hash.slice(1).toLowerCase();
-  if (tabs.some((t) => t.dataset.tab === fromHash)) select(fromHash);
+  const bars = Array.from(document.querySelectorAll('.tabs[role="tablist"]'));
+  bars.forEach((bar) => {
+    const tabs = Array.from(bar.querySelectorAll(".tab"));
+    const select = (name) => {
+      tabs.forEach((t) => {
+        const active = t.dataset.tab === name;
+        t.classList.toggle("is-active", active);
+        t.setAttribute("aria-selected", active ? "true" : "false");
+        document.getElementById(t.getAttribute("aria-controls")).hidden = !active;
+      });
+    };
+    tabs.forEach((t) => t.addEventListener("click", () => select(t.dataset.tab)));
+    // Open on a given tab with a URL hash, e.g. index.html#tn17 or #bus.
+    const fromHash = location.hash.slice(1).toLowerCase();
+    if (tabs.some((t) => t.dataset.tab === fromHash)) select(fromHash);
+  });
 }

@@ -49,23 +49,18 @@ header h1 {
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas:
-    "flights stations"
-    "buses   stations";
-  grid-template-rows: auto 1fr;
+  grid-template-areas: "flights transport";
   align-items: start;
   gap: 14px;
   margin-right: calc(var(--sidebar-width) + 14px);
 }
 
 .area-flights { grid-area: flights; }
-.area-stations { grid-area: stations; }
-.area-buses { grid-area: buses; }
+.area-transport { grid-area: transport; }
 
 @media (max-width: 720px) {
   .grid {
-    grid-template-areas: "flights" "stations" "buses";
-    grid-template-rows: auto;
+    grid-template-areas: "flights" "transport";
   }
 }
 
@@ -708,6 +703,10 @@ header h1 {
 
 .tab-panel[hidden] {
   display: none;
+}
+
+.bus-stops-note {
+  margin-bottom: 8px;
 }
 
 .work-station-name {

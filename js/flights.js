@@ -8,9 +8,10 @@ const MIN_SPEED_KT = 90;
 // LCY traffic is low and close; Heathrow arrivals over east London are higher.
 const LCY_RADIUS_KM = 15;
 const LCY_MAX_ALT_FT = 3500;
-const MAX_ROWS = 6;
+// Flights has the whole left column, so list plenty when they are there.
+const MAX_ROWS = 14;
 // How many low aircraft to look up routes for (server caps at 20).
-const MAX_LOOKUPS = 15;
+const MAX_LOOKUPS = 20;
 
 const AIRPORTS = {
   LHR: { lat: 51.47, lon: -0.4543 },

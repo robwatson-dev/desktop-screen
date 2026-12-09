@@ -2,14 +2,15 @@
 
 `npm start` (loads `.env`, needed for the TN17 trains). `node server.js` also works, without TN17.
 
-Open on a given train area with a hash, e.g. `http://localhost:3000/#tn17`.
+Open on a given tab with a hash, e.g. `http://localhost:3000/#tn17` or `#bus`.
 
 ## Flight Boards
 Will track flights overhead LHR and LYC plu anything else in the airspace
 
-## Train Departures
+## Transport (Train / Bus tabs)
 
-Tabs above the right-hand panel switch the Trains card between areas:
+Trains and buses share one card, switched with its Train / Bus tabs.
+The tabs above the right-hand panel pick the train area:
 
 - **E7** and **W1**: TfL stations (below).
 - **TN17**: Staplehurst trains to London, from National Rail. Needs a free key: register at
