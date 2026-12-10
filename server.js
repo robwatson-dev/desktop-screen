@@ -491,6 +491,97 @@ async function handleBustimesApi(reqUrl, res) {
   }
 }
 
+// Eurostar departures and arrivals at St Pancras from the Realtime Trains API (free personal
+// token from api-portal.rtt.io, set as RTT_TOKEN in .env). The free limit is 1,000 calls a day,
+// so one call (everything calling at the station) is made at most every 3 minutes: ~480 a day.
+const RTT_BASE = process.env.RTT_API_BASE || "https://data.rtt.io";
+const RTT_TTL_MS = 3 * 60 * 1000;
+const RTT_WINDOW_MIN = 240;
+const rttCache = new Map();
+let rttAccess = null; // { token, validUntil } when RTT_TOKEN is a refresh token
+
+// RTT issues either a long-life access token or a refresh token. Try exchanging it; if RTT says
+// no, it is already an access token and is used as is.
+async function rttAccessToken(token) {
+  if (rttAccess === false) return token;
+  if (rttAccess && Date.parse(rttAccess.validUntil) - Date.now() > 60 * 1000) return rttAccess.token;
+  const response = await fetch(`${RTT_BASE}/api/get_access_token`, { headers: { Authorization: `Bearer ${token}` } });
+  if (response.ok) {
+    const data = await response.json();
+    if (data?.token) {
+      rttAccess = { token: data.token, validUntil: data.validUntil || new Date(Date.now() + 10 * 60 * 1000).toISOString() };
+      return rttAccess.token;
+    }
+  }
+  rttAccess = false;
+  return token;
+}
+
+const minutesBetween = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 60000) : null);
+
+// One side of a call (arrival or departure) as the client renders it.
+function rttCall(service, side, otherEnd) {
+  const t = service.temporalData?.[side];
+  if (!t?.scheduleAdvertised) return null;
+  const expected = t.realtimeActual || t.realtimeForecast || t.realtimeEstimate || null;
+  const late = typeof t.realtimeAdvertisedLateness === "number" ? t.realtimeAdvertisedLateness : minutesBetween(t.scheduleAdvertised, expected);
+  const place = (service[otherEnd] || []).map((p) => p.location?.description).filter(Boolean).join(" & ");
+  const meta = service.locationMetadata?.platform || {};
+  return {
+    scheduled: t.scheduleAdvertised,
+    expected,
+    done: Boolean(t.realtimeActual), // departed / arrived
+    lateMins: late,
+    cancelled: Boolean(t.isCancelled) || service.temporalData?.displayAs === "CANCELLED",
+    place: place || "?",
+    platform: meta.actual || meta.planned || null,
+    trainId: service.scheduleMetadata?.trainReportingIdentity || service.scheduleMetadata?.identity || null
+  };
+}
+
+async function handleEurostarApi(reqUrl, res) {
+  const token = (process.env.RTT_TOKEN || "").trim();
+  if (!token) {
+    sendJson(res, 503, { error: "No Realtime Trains token: add RTT_TOKEN to .env and restart the server", departures: [], arrivals: [] });
+    return;
+  }
+  const code = (reqUrl.searchParams.get("code") || "STP").toUpperCase();
+  const operator = (reqUrl.searchParams.get("operator") || "ES").toUpperCase();
+  if (!/^[A-Z0-9]{3,7}$/.test(code) || !/^[A-Z0-9]{2}$/.test(operator)) {
+    sendJson(res, 400, { error: "code must be a station code and operator a 2-letter operator code", departures: [], arrivals: [] });
+    return;
+  }
+  const key = `${code}|${operator}`;
+  const cached = rttCache.get(key);
+  if (cached && cached.expires > Date.now()) {
+    sendJson(res, 200, cached.payload);
+    return;
+  }
+  try {
+    const access = await rttAccessToken(token);
+    // Start a little in the past so a late train that hasn't gone yet stays on the board.
+    const from = new Date(Date.now() - 30 * 60 * 1000).toISOString().replace(/\.\d+Z$/, "Z");
+    const url = `${RTT_BASE}/gb-nr/location?code=${code}&timeFrom=${encodeURIComponent(from)}&timeWindow=${RTT_WINDOW_MIN}`;
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${access}`, accept: "application/json" } });
+    if (response.status === 401 || response.status === 403) rttAccess = null; // try a fresh token next time
+    if (!response.ok && response.status !== 204) throw new Error(`Realtime Trains status ${response.status}`);
+    const data = response.status === 204 ? {} : await response.json();
+    const ours = (data.services || []).filter((svc) => (svc.scheduleMetadata?.operator?.code || "").toUpperCase() === operator);
+    const byTime = (a, b) => Date.parse(a.scheduled) - Date.parse(b.scheduled);
+    const payload = {
+      station: data.query?.location?.description || code,
+      updatedAt: new Date().toISOString(),
+      departures: ours.map((svc) => rttCall(svc, "departure", "destination")).filter(Boolean).sort(byTime),
+      arrivals: ours.map((svc) => rttCall(svc, "arrival", "origin")).filter(Boolean).sort(byTime)
+    };
+    rttCache.set(key, { payload, expires: Date.now() + RTT_TTL_MS });
+    sendJson(res, 200, payload);
+  } catch (err) {
+    if (cached) sendJson(res, 200, { ...cached.payload, stale: true });
+    else sendJson(res, 502, { error: err.message, departures: [], arrivals: [] });
+  }
+}
+
 function serveStaticFile(pathname, res) {
   const cleanPath = pathname === "/" ? "/index.html" : pathname;
   const resolved = path.normalize(path.join(__dirname, cleanPath));
@@ -538,6 +629,10 @@ const server = http.createServer(async (req, res) => {
   }
   if (reqUrl.pathname === "/api/bus-departures") {
     await handleBustimesApi(reqUrl, res);
+    return;
+  }
+  if (reqUrl.pathname === "/api/eurostar") {
+    await handleEurostarApi(reqUrl, res);
     return;
   }
   if (reqUrl.pathname === "/api/routes") {

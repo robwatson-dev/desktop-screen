@@ -25,6 +25,7 @@
         <div class="tabs" role="tablist" aria-label="Transport mode">
           <button class="tab is-active" role="tab" aria-selected="true" aria-controls="modeTrain" data-tab="train">Train</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="modeBus" data-tab="bus">Bus</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="modeEurostar" data-tab="eurostar">Eurostar</button>
         </div>
       </div>
 
@@ -39,6 +40,11 @@
         <div class="tab-panel" id="busesHome" data-area="home"></div>
         <div class="tab-panel" id="busesWork" data-area="work" hidden></div>
         <div class="tab-panel" id="busesTn17" data-area="tn17" hidden></div>
+      </div>
+
+      <!-- Eurostar at St Pancras: the same whichever area is selected -->
+      <div class="tab-panel" id="modeEurostar" role="tabpanel" hidden>
+        <div id="eurostarBoard"></div>
       </div>
     </section>
   </main>

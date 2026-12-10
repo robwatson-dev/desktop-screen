@@ -71,6 +71,8 @@ const DEFAULT_CONFIG = {
   nationalRailStations: [
     { name: "Staplehurst", tab: "tn17", crs: "SPU", filterCrs: "LBG", filterType: "to", heading: "To London", limit: 8 }
   ],
+  // Eurostar tab: trains of this operator calling at this station (Realtime Trains, needs RTT_TOKEN).
+  eurostar: { name: "St Pancras International", code: "STP", operator: "ES" },
   // Right-hand sidebar "Time & Weather": each place shows its local time and current weather.
   // tz is an IANA time zone; lat/lon are used for the Open-Meteo forecast.
   places: [
@@ -158,6 +160,7 @@ function normalizeConfig(overrides = {}) {
     nationalRailStations: Array.isArray(merged.nationalRailStations)
       ? merged.nationalRailStations
       : DEFAULT_CONFIG.nationalRailStations,
+    eurostar: { ...DEFAULT_CONFIG.eurostar, ...(merged.eurostar || {}) },
     places:
       Array.isArray(merged.places) && merged.places.length
         ? merged.places

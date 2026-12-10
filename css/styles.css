@@ -808,3 +808,10 @@ header h1 {
   border: 1px solid #000000;
   border-radius: 3px;
 }
+
+/* Eurostar tab */
+.es-time {
+  flex: 0 0 auto;
+  min-width: 3.2em;
+}
+

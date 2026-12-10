@@ -25,6 +25,14 @@ From
 - Upton Park
 - Tottenham Court Road
 
+## Eurostar
+
+A Eurostar tab in the Transport card shows departures and arrivals at St Pancras International,
+from the [Realtime Trains API](https://api-portal.rtt.io) (free for personal use). Set `RTT_TOKEN`
+in `.env`. The free limit is 1,000 calls a day, so one call is made at most every 3 minutes
+(about 480 a day). Built from the API's published spec and tested with mock data; not yet
+checked against the live API.
+
 ## Bus departures
 
 The Bus tab follows the E7 / W1 / TN17 tabs (stops are in `busStops` in `js/config.js`):
