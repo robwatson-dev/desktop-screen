@@ -9,7 +9,7 @@ const MIN_SPEED_KT = 90;
 const LCY_RADIUS_KM = 15;
 const LCY_MAX_ALT_FT = 3500;
 // Music News sits underneath, so keep this list short.
-const MAX_ROWS = 6;
+const MAX_ROWS = 8;
 // How many low aircraft to look up routes for (server caps at 20).
 const MAX_LOOKUPS = 20;
 
