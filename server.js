@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 8686;
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -667,7 +667,7 @@ async function handleMusicNewsApi(res) {
 }
 
 // ---- Tidal: the signed-in user's New Release Mix, grouped into albums ----
-// One-time sign-in: register http://localhost:3000 (the board page, no trailing slash) as the redirect URI on the app at
+// One-time sign-in: register http://localhost:8686 (the board page, no trailing slash) as the redirect URI on the app at
 // developer.tidal.com, put TIDAL_CLIENT_ID and TIDAL_CLIENT_SECRET in .env, then open /tidal/login.
 // The refresh token is kept in .cache/tidal-token.json (gitignored), never sent to the browser.
 const TIDAL_API = "https://openapi.tidal.com/v2";

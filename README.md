@@ -2,7 +2,7 @@
 
 `npm start` (loads `.env`, needed for the TN17 trains). `node server.js` also works, without TN17.
 
-Open on given tabs with a hash, e.g. `http://localhost:3000/#tn17`, `#bus` or `#tn17,bus`.
+Open on given tabs with a hash, e.g. `http://localhost:8686/#tn17`, `#bus` or `#tn17,bus`.
 
 ## Flight Boards
 Will track flights overhead LHR and LYC plu anything else in the airspace
