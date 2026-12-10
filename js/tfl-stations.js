@@ -67,7 +67,7 @@ async function fetchStationArrivals(naptanIds = []) {
     .sort((a, b) => a.timeToStation - b.timeToStation);
 }
 
-// TfL statuses that mean the line isn't running normally. "Severe" ones get a red ring, the rest amber.
+// TfL statuses that mean the line isn't running normally. "Severe" ones show red, the rest amber.
 // "Good Service", "No Issues" and "Service Closed" (the normal overnight state) are not highlighted.
 const SEVERE_STATUS = /severe|suspended|closure|closed for|not running/i;
 const NORMAL_STATUS = /^(good service|no issues|service closed)$/i;
@@ -77,15 +77,18 @@ function statusClass(status) {
   return SEVERE_STATUS.test(status) ? " is-severe" : " is-delayed";
 }
 
-// One line's badge, e.g. "Central: Minor Delays", ringed amber or red when the line is disrupted.
+// One line's badge: the line name on its line colour. When the line is disrupted, the status is
+// joined on, amber for delays and red for severe disruption. Good Service shows the name alone.
 function lineBadge(lineId, statusByLine) {
   const style = getLineStyle(lineId);
   const status = statusByLine.get(lineId) || "Good Service";
-  const cls = statusClass(status);
-  const borderCss = style.border && !cls ? `border: 1px solid ${style.border};` : "";
+  const cls = statusClass(status) || " is-good";
+  // Lines with a near-black colour (Northern) get an outline so the name block stays visible.
+  const borderCss = style.border ? `box-shadow: inset 0 0 0 1px ${style.border};` : "";
   return `
-    <span class="tfl-line-badge${cls}" style="background:${style.bg};color:${style.fg};${borderCss}">
-      ${cls ? `<span class="badge-alert" aria-hidden="true">!</span>` : ""}${style.name}: ${status}
+    <span class="tfl-line-badge is-split${cls}">
+      <span class="lb-name" style="background:${style.bg};color:${style.fg};${borderCss}">${style.name}</span>
+      ${cls === " is-good" ? "" : `<span class="lb-status">${status}</span>`}
     </span>`;
 }
 
