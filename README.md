@@ -7,6 +7,14 @@ Open on given tabs with a hash, e.g. `http://localhost:3000/#tn17`, `#bus` or `#
 ## Flight Boards
 Will track flights overhead LHR and LYC plu anything else in the airspace
 
+## Music News
+
+Under Flights Overhead: the latest stories from [Louder](https://www.loudersound.com) (which publishes
+Metal Hammer, Classic Rock and Prog; Metal Hammer has no separate live feed) and Kerrang!. No keys.
+Kerrang!'s site blocks automated requests, so its stories come from Google News' public feed for
+kerrang.com and can lag the site by several hours. Each source gives its 6 newest stories, merged
+by time (`/api/music-news`, 15 min cache). Feeds are listed in `MUSIC_FEEDS` in `server.js`.
+
 ## Transport (Train / Bus tabs)
 
 Trains and buses share one card, switched with its Train / Bus tabs.

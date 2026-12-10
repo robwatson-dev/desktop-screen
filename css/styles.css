@@ -49,7 +49,10 @@ header h1 {
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas: "flights transport";
+  grid-template-areas:
+    "flights transport"
+    "news    transport";
+  grid-template-rows: auto 1fr;
   align-items: start;
   gap: 14px;
   margin-right: calc(var(--sidebar-width) + 14px);
@@ -57,10 +60,12 @@ header h1 {
 
 .area-flights { grid-area: flights; }
 .area-transport { grid-area: transport; }
+.area-news { grid-area: news; }
 
 @media (max-width: 720px) {
   .grid {
-    grid-template-areas: "flights" "transport";
+    grid-template-areas: "flights" "news" "transport";
+    grid-template-rows: auto;
   }
 }
 
@@ -822,3 +827,39 @@ header h1 {
   min-width: 3.2em;
 }
 
+/* Music News */
+.news-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.news-title {
+  font-weight: 600;
+  line-height: 1.35;
+  /* Two lines at most */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.news-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.news-age {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+/* Each source has its own colour */
+.pill.src-louder { background: rgba(56, 189, 248, 0.15); color: var(--accent); }
+.pill.src-kerrang { background: rgba(251, 191, 36, 0.18); color: var(--warn); }

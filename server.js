@@ -582,6 +582,72 @@ async function handleEurostarApi(reqUrl, res) {
   }
 }
 
+// Music news from Louder (which publishes Metal Hammer, Classic Rock and Prog; Metal Hammer has no
+// separate live feed and Louder's items don't say which magazine they're from) and Kerrang! (no keys).
+// Kerrang!'s own site blocks automated requests, so its stories come from Google News' public feed
+// for kerrang.com.
+const MUSIC_FEEDS = [
+  { source: "Louder", url: "https://www.loudersound.com/feeds/all" },
+  { source: "Kerrang!", url: "https://news.google.com/rss/search?q=site:kerrang.com&hl=en-GB&gl=GB&ceid=GB:en", stripSuffix: / - Kerrang!$/ }
+];
+// Each source contributes its newest stories before they're merged by time, so a busy feed
+// (Louder posts far more often) doesn't push the other off the board.
+const MUSIC_NEWS_PER_SOURCE = 6;
+const MUSIC_NEWS_TTL_MS = 15 * 60 * 1000;
+let musicNewsCache = null;
+
+async function readMusicFeed(feed) {
+  const response = await fetch(feed.url, { headers: { "User-Agent": "Mozilla/5.0 (desktop-screen wallboard)" } });
+  if (!response.ok) throw new Error(`${feed.source} feed status ${response.status}`);
+  const xml = await response.text();
+  return [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map((m) => {
+    const get = (tag) => decodeXmlEntities(m[1].match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"))?.[1] || "");
+    const title = get("title");
+    return {
+      source: feed.source,
+      title: feed.stripSuffix ? title.replace(feed.stripSuffix, "") : title,
+      link: get("link"),
+      publishedAt: get("pubDate")
+    };
+  });
+}
+
+async function handleMusicNewsApi(res) {
+  if (musicNewsCache && musicNewsCache.expires > Date.now()) {
+    sendJson(res, 200, musicNewsCache.payload);
+    return;
+  }
+  const results = await Promise.allSettled(MUSIC_FEEDS.map(readMusicFeed));
+  const failed = MUSIC_FEEDS.filter((_, i) => results[i].status === "rejected").map((f) => f.source);
+  const byTime = (a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
+  const seen = new Set();
+  const items = results
+    .flatMap((r) =>
+      r.status === "fulfilled"
+        ? r.value
+            .filter((i) => i.title && !Number.isNaN(Date.parse(i.publishedAt)))
+            .sort(byTime)
+            .slice(0, MUSIC_NEWS_PER_SOURCE)
+        : []
+    )
+    .filter((i) => {
+      const key = i.title.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort(byTime);
+
+  if (!items.length) {
+    if (musicNewsCache) sendJson(res, 200, { ...musicNewsCache.payload, stale: true });
+    else sendJson(res, 502, { error: `No music news (${failed.join(", ") || "feeds empty"})`, items: [] });
+    return;
+  }
+  const payload = { updatedAt: new Date().toISOString(), failed, items };
+  musicNewsCache = { payload, expires: Date.now() + MUSIC_NEWS_TTL_MS };
+  sendJson(res, 200, payload);
+}
+
 function serveStaticFile(pathname, res) {
   const cleanPath = pathname === "/" ? "/index.html" : pathname;
   const resolved = path.normalize(path.join(__dirname, cleanPath));
@@ -633,6 +699,10 @@ const server = http.createServer(async (req, res) => {
   }
   if (reqUrl.pathname === "/api/eurostar") {
     await handleEurostarApi(reqUrl, res);
+    return;
+  }
+  if (reqUrl.pathname === "/api/music-news") {
+    await handleMusicNewsApi(res);
     return;
   }
   if (reqUrl.pathname === "/api/routes") {
