@@ -66,10 +66,13 @@ const DEFAULT_CONFIG = {
   ],
   // National Rail stations (shown on the TN17 tab). crs is the station's 3-letter code;
   // filterCrs/filterType keep only trains going "to" (or coming "from") that station.
-  // Every London-bound train from Staplehurst calls at London Bridge (LBG).
+  // Every London-bound train from Staplehurst calls at London Bridge (LBG), and every
+  // Staplehurst train from Charing Cross or Cannon Street calls there on the way out.
   // Needs RDM_API_KEY in .env on the server.
+  // Shown side by side on the TN17 tab: Staplehurst up to London, London Bridge back down.
   nationalRailStations: [
-    { name: "Staplehurst", tab: "tn17", crs: "SPU", filterCrs: "LBG", filterType: "to", heading: "To London", limit: 8 }
+    { name: "Staplehurst", tab: "tn17", crs: "SPU", filterCrs: "LBG", filterType: "to", heading: "To London", limit: 8 },
+    { name: "London Bridge", tab: "tn17", crs: "LBG", filterCrs: "SPU", filterType: "to", heading: "To Staplehurst", limit: 8 }
   ],
   // Eurostar tab: trains of this operator calling at this station (Realtime Trains, needs RTT_TOKEN).
   eurostar: { name: "St Pancras International", code: "STP", operator: "ES" },

@@ -24,6 +24,9 @@ function renderTime(svc, delay) {
   return `${when}<span class="muted">(${svc.std})</span>`;
 }
 
+// "London Charing Cross" -> "Charing Cross": saves room now the boards are half width.
+const shortName = (name = "") => name.replace(/^London /, "");
+
 function renderStation(st, data) {
   const rows = data.services.length
     ? data.services
@@ -34,7 +37,7 @@ function renderStation(st, data) {
             return `
             <div class="dep-item${svc.cancelled ? " is-cancelled" : ""}${delay ? " is-delayed" : ""}">
               <span class="dep-dot" style="background:${SOUTHEASTERN};"></span>
-              <span class="dep-dest">${svc.destination}${svc.platform ? ` <span class="muted">· Plat ${svc.platform}</span>` : ""}</span>
+              <span class="dep-dest">${shortName(svc.destination)}${svc.platform ? ` <span class="muted">· Plat ${svc.platform}</span>` : ""}</span>
               <span class="dep-time">${renderTime(svc, delay)}</span>
             </div>`;
           }
@@ -82,5 +85,6 @@ export async function updateNationalRail() {
       }
     })
   );
-  setHtml("stationsTn17", cards.join(""));
+  // Two or more stations sit side by side, each taking an equal share of the width.
+  setHtml("stationsTn17", cards.length > 1 ? `<div class="nr-columns">${cards.join("")}</div>` : cards.join(""));
 }
