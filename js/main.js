@@ -4,6 +4,7 @@ import { renderTimeWeather, updateWeather } from "./time-weather.js";
 import { updatePremierLeague, updateFixtures } from "./premier-league.js";
 import { updateFlights } from "./flights.js";
 import { updateMusicNews } from "./music-news.js";
+import { updateNewReleases } from "./new-releases.js";
 import { updateStations, initStationTabs } from "./tfl-stations.js";
 import { updateBuses } from "./tfl-buses.js";
 import { updateNationalRail } from "./national-rail.js";
@@ -18,6 +19,7 @@ async function refreshAll() {
     updateFixtures(),
     updateFlights(),
     updateMusicNews(),
+    updateNewReleases(),
     updateStations(),
     updateNationalRail(),
     updateEurostar(),

@@ -21,10 +21,20 @@
     <!-- Music news: Louder, Metal Hammer and Kerrang! -->
     <section class="card area-news">
       <div class="card-header">
-        <span class="card-title">Music News</span>
-        <span class="card-sub">Louder (incl. Metal Hammer) · Kerrang!</span>
+        <span class="card-title">Music</span>
+        <div class="tabs" role="tablist" aria-label="Music">
+          <button class="tab is-active" role="tab" aria-selected="true" aria-controls="musicNewsPanel" data-tab="news">News</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="newReleasesPanel" data-tab="releases">New Releases</button>
+        </div>
       </div>
-      <div class="list" id="musicNewsList"></div>
+      <div id="musicNewsPanel">
+        <div class="list" id="musicNewsList"></div>
+      </div>
+      <!-- Tidal New Release Mix, grouped into albums; pages every 10 seconds when there are more than fit -->
+      <div id="newReleasesPanel" hidden>
+        <div class="release-grid" id="newReleasesList"></div>
+        <div class="release-foot" id="newReleasesFoot"></div>
+      </div>
     </section>
 
     <!-- 4. Transport: Train / Bus tabs. The E7 / W1 / TN17 tabs above the sidebar pick the area. -->

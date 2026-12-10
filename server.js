@@ -1,4 +1,5 @@
 import http from "node:http";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -653,6 +654,250 @@ async function handleMusicNewsApi(res) {
   sendJson(res, 200, payload);
 }
 
+// ---- Tidal: the signed-in user's New Release Mix, grouped into albums ----
+// One-time sign-in: register http://localhost:3000/tidal/callback as a redirect URI on the app at
+// developer.tidal.com, put TIDAL_CLIENT_ID and TIDAL_CLIENT_SECRET in .env, then open /tidal/login.
+// The refresh token is kept in .cache/tidal-token.json (gitignored), never sent to the browser.
+const TIDAL_API = "https://openapi.tidal.com/v2";
+const TIDAL_TOKEN_URL = "https://auth.tidal.com/v1/oauth2/token";
+const TIDAL_TOKEN_FILE = path.join(__dirname, ".cache", "tidal-token.json");
+const TIDAL_SCOPES = "recommendations.read";
+const TIDAL_COUNTRY = "GB";
+const NEW_RELEASES_TTL_MS = 60 * 60 * 1000;
+const tidalLogins = new Map(); // state -> { verifier, redirectUri }
+let tidalUserToken = null; // { accessToken, expires }
+let tidalAppToken = null;
+let newReleasesCache = null;
+
+const tidalConfigured = () => Boolean(process.env.TIDAL_CLIENT_ID && process.env.TIDAL_CLIENT_SECRET);
+
+function readTidalRefreshToken() {
+  try {
+    return JSON.parse(fs.readFileSync(TIDAL_TOKEN_FILE, "utf8")).refreshToken || null;
+  } catch {
+    return null;
+  }
+}
+
+function saveTidalRefreshToken(refreshToken) {
+  fs.mkdirSync(path.dirname(TIDAL_TOKEN_FILE), { recursive: true });
+  fs.writeFileSync(TIDAL_TOKEN_FILE, JSON.stringify({ refreshToken, savedAt: new Date().toISOString() }), { mode: 0o600 });
+}
+
+async function tidalTokenRequest(params, withSecret = false) {
+  const headers = { "Content-Type": "application/x-www-form-urlencoded" };
+  if (withSecret) {
+    headers.Authorization =
+      "Basic " + Buffer.from(`${process.env.TIDAL_CLIENT_ID}:${process.env.TIDAL_CLIENT_SECRET}`).toString("base64");
+  }
+  const response = await fetch(TIDAL_TOKEN_URL, { method: "POST", headers, body: new URLSearchParams(params) });
+  const json = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`Tidal sign-in failed (${json.error_description || json.error || response.status})`);
+  return json;
+}
+
+// App-only token (client credentials) for reading tracks, albums and artwork.
+async function tidalAppAccessToken() {
+  if (tidalAppToken && tidalAppToken.expires > Date.now()) return tidalAppToken.accessToken;
+  const json = await tidalTokenRequest({ grant_type: "client_credentials" }, true);
+  tidalAppToken = { accessToken: json.access_token, expires: Date.now() + (json.expires_in - 60) * 1000 };
+  return tidalAppToken.accessToken;
+}
+
+// User token (from the saved refresh token) for reading the user's own mix.
+async function tidalUserAccessToken() {
+  if (tidalUserToken && tidalUserToken.expires > Date.now()) return tidalUserToken.accessToken;
+  const refreshToken = readTidalRefreshToken();
+  if (!refreshToken) return null;
+  const json = await tidalTokenRequest({
+    grant_type: "refresh_token",
+    refresh_token: refreshToken,
+    client_id: process.env.TIDAL_CLIENT_ID
+  });
+  if (json.refresh_token && json.refresh_token !== refreshToken) saveTidalRefreshToken(json.refresh_token);
+  tidalUserToken = { accessToken: json.access_token, expires: Date.now() + (json.expires_in - 60) * 1000 };
+  return tidalUserToken.accessToken;
+}
+
+async function tidalGet(pathAndQuery, token) {
+  const response = await fetch(pathAndQuery.startsWith("http") ? pathAndQuery : TIDAL_API + pathAndQuery, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.api+json" }
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const detail = body.errors?.[0]?.detail || body.errors?.[0]?.code || response.status;
+    const err = new Error(`Tidal ${pathAndQuery.split("?")[0]}: ${detail}`);
+    err.status = response.status;
+    throw err;
+  }
+  return response.json();
+}
+
+// Follows "links.next" for up to maxPages and returns every resource identifier.
+async function tidalCollectIds(firstPath, token, maxPages = 5) {
+  const ids = [];
+  let next = firstPath;
+  for (let page = 0; next && page < maxPages; page++) {
+    const json = await tidalGet(next, token);
+    ids.push(...(json.data || []));
+    next = json.links?.next ? (json.links.next.startsWith("http") ? json.links.next : TIDAL_API + json.links.next) : null;
+  }
+  return ids;
+}
+
+const chunk = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
+
+// Fetches resources 20 at a time (the API's filter[id] limit), with the given relationships included.
+async function tidalBatch(type, ids, include, token) {
+  const pages = await Promise.all(
+    chunk(ids, 20).map((group) => {
+      const params = new URLSearchParams({ countryCode: TIDAL_COUNTRY, include });
+      group.forEach((id) => params.append("filter[id]", id));
+      return tidalGet(`/${type}?${params}`, token);
+    })
+  );
+  return {
+    data: pages.flatMap((p) => p.data || []),
+    included: pages.flatMap((p) => p.included || [])
+  };
+}
+
+function pickArtwork(artwork, target = 320) {
+  const files = artwork?.attributes?.files || [];
+  const sized = files.filter((f) => f.meta?.width).sort((a, b) => a.meta.width - b.meta.width);
+  return (sized.find((f) => f.meta.width >= target) || sized.at(-1) || files[0])?.href || null;
+}
+
+async function handleNewReleasesApi(res) {
+  if (!tidalConfigured()) {
+    sendJson(res, 200, { state: "setup", albums: [] });
+    return;
+  }
+  if (newReleasesCache && newReleasesCache.expires > Date.now()) {
+    sendJson(res, 200, newReleasesCache.payload);
+    return;
+  }
+  try {
+    const userToken = await tidalUserAccessToken();
+    if (!userToken) {
+      sendJson(res, 200, { state: "signin", albums: [] });
+      return;
+    }
+    // Mix -> its playlist -> the tracks on it.
+    const playlists = await tidalCollectIds(
+      `/userNewReleaseMixes/me/relationships/items?countryCode=${TIDAL_COUNTRY}`,
+      userToken,
+      1
+    );
+    const playlistId = playlists.find((p) => p.type === "playlists")?.id;
+    if (!playlistId) throw new Error("Tidal returned no New Release Mix yet");
+    const items = await tidalCollectIds(
+      `/playlists/${encodeURIComponent(playlistId)}/relationships/items?countryCode=${TIDAL_COUNTRY}`,
+      userToken
+    );
+    const trackIds = [...new Set(items.filter((i) => i.type === "tracks").map((i) => i.id))];
+
+    // Tracks -> albums (keeping mix order), then albums with artists and cover art.
+    const appToken = await tidalAppAccessToken();
+    const tracks = await tidalBatch("tracks", trackIds, "albums", appToken);
+    const trackAlbum = new Map(tracks.data.map((t) => [t.id, t.relationships?.albums?.data?.[0]?.id]));
+    const albumIds = [...new Set(trackIds.map((id) => trackAlbum.get(id)).filter(Boolean))];
+    const albums = await tidalBatch("albums", albumIds, "artists,coverArt", appToken);
+    const included = new Map(albums.included.map((r) => [`${r.type}:${r.id}`, r]));
+    const byId = new Map(albums.data.map((a) => [a.id, a]));
+
+    const list = albumIds
+      .map((id) => byId.get(id))
+      .filter(Boolean)
+      .map((a) => ({
+        id: a.id,
+        title: a.attributes?.title || "",
+        type: a.attributes?.albumType || "",
+        releaseDate: a.attributes?.releaseDate || null,
+        artist: (a.relationships?.artists?.data || [])
+          .map((ref) => included.get(`artists:${ref.id}`)?.attributes?.name)
+          .filter(Boolean)
+          .join(", "),
+        cover: pickArtwork(included.get(`artworks:${a.relationships?.coverArt?.data?.[0]?.id}`)),
+        link: `tidal://album/${a.id}`,
+        webLink: `https://tidal.com/album/${a.id}`
+      }))
+      .sort((a, b) => (b.releaseDate || "").localeCompare(a.releaseDate || ""));
+
+    const payload = { state: "ok", updatedAt: new Date().toISOString(), albums: list };
+    newReleasesCache = { payload, expires: Date.now() + NEW_RELEASES_TTL_MS };
+    sendJson(res, 200, payload);
+  } catch (err) {
+    if (newReleasesCache) sendJson(res, 200, { ...newReleasesCache.payload, stale: true });
+    else sendJson(res, 502, { error: err.message, albums: [] });
+  }
+}
+
+function tidalRedirectUri(req) {
+  return `http://${req.headers.host || `localhost:${PORT}`}/tidal/callback`;
+}
+
+function sendHtml(res, statusCode, message) {
+  res.writeHead(statusCode, { "Content-Type": "text/html; charset=utf-8" });
+  res.end(`<!DOCTYPE html><meta charset="utf-8"><title>Tidal</title>
+<body style="font:16px system-ui;background:#0f172a;color:#e2e8f0;padding:40px">${message}</body>`);
+}
+
+// Step 1 of sign-in: send the browser to Tidal with a PKCE challenge.
+function handleTidalLogin(req, res) {
+  if (!tidalConfigured()) {
+    sendHtml(res, 400, "Add TIDAL_CLIENT_ID and TIDAL_CLIENT_SECRET to .env and restart the server first.");
+    return;
+  }
+  const verifier = crypto.randomBytes(48).toString("base64url");
+  const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
+  const state = crypto.randomBytes(16).toString("hex");
+  const redirectUri = tidalRedirectUri(req);
+  tidalLogins.set(state, { verifier, redirectUri, expires: Date.now() + 10 * 60 * 1000 });
+  const params = new URLSearchParams({
+    response_type: "code",
+    client_id: process.env.TIDAL_CLIENT_ID,
+    redirect_uri: redirectUri,
+    scope: TIDAL_SCOPES,
+    code_challenge_method: "S256",
+    code_challenge: challenge,
+    state
+  });
+  res.writeHead(302, { Location: `https://login.tidal.com/authorize?${params}` });
+  res.end();
+}
+
+// Step 2: Tidal sends the browser back with a code; swap it for tokens and keep the refresh token.
+async function handleTidalCallback(reqUrl, res) {
+  const state = reqUrl.searchParams.get("state");
+  const login = tidalLogins.get(state);
+  tidalLogins.delete(state);
+  if (reqUrl.searchParams.get("error")) {
+    sendHtml(res, 400, `Tidal sign-in was cancelled or refused: ${reqUrl.searchParams.get("error")}`);
+    return;
+  }
+  if (!login || login.expires < Date.now()) {
+    sendHtml(res, 400, 'Sign-in expired. <a style="color:#38bdf8" href="/tidal/login">Try again</a>.');
+    return;
+  }
+  try {
+    const json = await tidalTokenRequest({
+      grant_type: "authorization_code",
+      code: reqUrl.searchParams.get("code") || "",
+      redirect_uri: login.redirectUri,
+      client_id: process.env.TIDAL_CLIENT_ID,
+      code_verifier: login.verifier
+    });
+    if (!json.refresh_token) throw new Error("Tidal returned no refresh token");
+    saveTidalRefreshToken(json.refresh_token);
+    tidalUserToken = { accessToken: json.access_token, expires: Date.now() + (json.expires_in - 60) * 1000 };
+    newReleasesCache = null;
+    sendHtml(res, 200, 'Signed in to Tidal. <a style="color:#38bdf8" href="/#releases">Back to the board</a>.');
+  } catch (err) {
+    sendHtml(res, 502, err.message.replace(/</g, "&lt;"));
+  }
+}
+
 function serveStaticFile(pathname, res) {
   const cleanPath = pathname === "/" ? "/index.html" : pathname;
   const resolved = path.normalize(path.join(__dirname, cleanPath));
@@ -706,6 +951,21 @@ const server = http.createServer(async (req, res) => {
     await handleEurostarApi(reqUrl, res);
     return;
   }
+  if (reqUrl.pathname === "/api/new-releases") {
+    await handleNewReleasesApi(res);
+    return;
+  }
+
+  if (reqUrl.pathname === "/tidal/login") {
+    handleTidalLogin(req, res);
+    return;
+  }
+
+  if (reqUrl.pathname === "/tidal/callback") {
+    await handleTidalCallback(reqUrl, res);
+    return;
+  }
+
   if (reqUrl.pathname === "/api/music-news") {
     await handleMusicNewsApi(res);
     return;

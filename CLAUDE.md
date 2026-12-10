@@ -24,6 +24,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
   - `/api/bus-departures?stop=`: scrapes the bustimes.org departures HTML. Used for the TN17 stop that TfL doesn't cover.
   - `/api/eurostar`: the Realtime Trains new API (data.rtt.io), using `RTT_TOKEN` as a Bearer token. Limited to 1,000 calls a day.
   - `/api/music-news`: Louder RSS (which includes Metal Hammer), plus Google News RSS for kerrang.com.
+  - `/api/new-releases`: Rob's Tidal New Release Mix (openapi.tidal.com/v2), going mix → playlist → tracks → albums with cover art. It needs `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`, plus a one-time sign-in at `/tidal/login` (PKCE, scope `recommendations.read`). The refresh token lives in `.cache/tidal-token.json`. Tracks and albums are read with an app-only (client credentials) token. Album links use `tidal://album/ID`, which opens the Tidal app installed on Rob's Mac.
 - **Front end** is ES modules in `js/`. `main.js` runs `refreshAll` every 60s. `sidebar.js` rotates the sidebar panels every 10s (`data-duration`).
   - `config.js` holds the stations, bus stops (each with `area` and `source`: tfl or bustimes), National Rail pairs, Eurostar, places and news feeds. Rob edits this file directly.
   - `tfl-stations.js` holds `initStationTabs`, which drives every `.tabs[role=tablist]`. The sidebar area bar (`data-switches-area`) toggles every `[data-area]` element (E7 = home, W1 = work, TN17). This file also holds `lineBadge()`.
@@ -33,7 +34,9 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
 ## Panels (what's been built)
 
 - **Flights Overhead**: styled as an amber split-flap departure board. Columns are Flight, From/To city, Airport (LHR blue, LCY green), Feet, Knots and Status. It filters to under 7,000 ft and at least 90 kt, uses the adsbdb route where it's known, and otherwise falls back to a position-based guess. It shows 6 rows and uses sample data if OpenSky fails.
-- **Music News**: sits under the flights board and shows 6 stories (Rob's setting) from Louder and Kerrang!.
+- **Music**: sits under the flights board, with News / New Releases tabs (`#releases` in the URL hash).
+  - News shows 6 stories (Rob's setting) from Louder and Kerrang!.
+  - New Releases shows Rob's Tidal New Release Mix as albums with artwork, 8 per page, paging every 10s.
 - **Transport**: one card with Train / Bus / Eurostar tabs.
   - Train:
     - E7 and W1 show TfL stations, split by direction.
@@ -60,9 +63,18 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
 - Kerrang!, the Realtime Trains website, Gatwick and LCY are behind bot protection. Do not try to get around it. Use RSS or official APIs instead.
 - The Metal Hammer tag feed is stale. Louder already covers it.
 - The old Realtime Trains API was retired, so use data.rtt.io.
+- New-release sources tried for the Music tab:
+  - Metal Archives, Metal Storm, Album of the Year and Rate Your Music all serve Node a Cloudflare challenge, so they're out.
+  - MusicBrainz genre tags are too sparse (about 3 albums a week).
+  - Tidal has no public new-releases-by-genre endpoint, so we use the personal New Release Mix instead.
+- **No Spotify, ever.** Rob objects to it on ethical grounds. Don't suggest it as a source, link or option. Use Tidal for streaming links.
 
 ## Pending
 
+- `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET` aren't set yet. The Tidal calls are written from the published API spec but haven't run against the live API. On first sign-in, check:
+  - whether `recommendations.read` alone is enough for the mix (the spec also lists `r_usr`, which is internal-only);
+  - whether the token exchange works without the client secret;
+  - whether `tidal://album/ID` opens the album in the app.
 - `RDM_API_KEY` and `RTT_TOKEN` aren't set yet. TN17 trains and Eurostar haven't been tested with live data. Once the keys are in, check that STP and operator ES return Paris and Brussels services.
 
 ## Working rules
