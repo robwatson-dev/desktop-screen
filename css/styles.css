@@ -488,6 +488,32 @@ header h1 {
   line-height: 1.3;
 }
 
+/* Disrupted lines keep their line colour but get a ring and a "!" marker:
+   amber for delays, red for severe delays, suspensions and closures. */
+.tfl-line-badge.is-delayed,
+.tfl-line-badge.is-severe {
+  --ring: var(--warn);
+  box-shadow: 0 0 0 2px var(--panel-2), 0 0 0 4px var(--ring);
+  margin: 2px 4px;
+}
+
+.tfl-line-badge.is-severe {
+  --ring: #f87171;
+}
+
+.badge-alert {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--ring);
+  color: var(--bg);
+  font-size: 0.9em;
+  vertical-align: -0.1em;
+}
+
 .station-deps {
   display: flex;
   flex-direction: column;

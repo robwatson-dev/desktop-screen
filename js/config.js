@@ -42,7 +42,7 @@ const DEFAULT_CONFIG = {
       area: "tn17",
       source: "bustimes",
       id: "2400A023550A",
-      label: "Cranbrook, opp Congregational Church (Towards Maidstone)",
+      label: "Cranbrook (Towards Maidstone)",
       routes: ["5"]
     }
   ],

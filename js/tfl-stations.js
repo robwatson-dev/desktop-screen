@@ -67,18 +67,30 @@ async function fetchStationArrivals(naptanIds = []) {
     .sort((a, b) => a.timeToStation - b.timeToStation);
 }
 
+// TfL statuses that mean the line isn't running normally. "Severe" ones get a red ring, the rest amber.
+// "Good Service", "No Issues" and "Service Closed" (the normal overnight state) are not highlighted.
+const SEVERE_STATUS = /severe|suspended|closure|closed for|not running/i;
+const NORMAL_STATUS = /^(good service|no issues|service closed)$/i;
+
+function statusClass(status) {
+  if (!status || NORMAL_STATUS.test(status)) return "";
+  return SEVERE_STATUS.test(status) ? " is-severe" : " is-delayed";
+}
+
+// One line's badge, e.g. "Central: Minor Delays", ringed amber or red when the line is disrupted.
+function lineBadge(lineId, statusByLine) {
+  const style = getLineStyle(lineId);
+  const status = statusByLine.get(lineId) || "Good Service";
+  const cls = statusClass(status);
+  const borderCss = style.border && !cls ? `border: 1px solid ${style.border};` : "";
+  return `
+    <span class="tfl-line-badge${cls}" style="background:${style.bg};color:${style.fg};${borderCss}">
+      ${cls ? `<span class="badge-alert" aria-hidden="true">!</span>` : ""}${style.name}: ${status}
+    </span>`;
+}
+
 function renderLineBadges(modes, statusByLine) {
-  return modes
-    .map((mode) => {
-      const style = getLineStyle(mode);
-      const status = statusByLine.get(mode) || "Good Service";
-      const borderCss = style.border ? `border: 1px solid ${style.border};` : "";
-      return `
-        <span class="tfl-line-badge" style="background:${style.bg};color:${style.fg};${borderCss}">
-          ${style.name}: ${status}
-        </span>`;
-    })
-    .join("");
+  return modes.map((mode) => lineBadge(mode, statusByLine)).join("");
 }
 
 // TfL only puts direction in tube platform names ("Westbound - Platform 3"). Rail lines need
@@ -178,10 +190,6 @@ function renderWorkStation(st, arrivals, statusByLine) {
     const lineArrivals = arrivals.filter((a) => a.lineId === lineId);
     const bounds = lineArrivals.map((a) => directionOf(a, st));
     const pair = DIRECTION_PAIRS.find((p) => bounds.some((b) => p.includes(b))) || DIRECTION_PAIRS[1];
-    const style = getLineStyle(lineId);
-    const status = statusByLine.get(lineId) || "Good Service";
-    const borderCss = style.border ? `border: 1px solid ${style.border};` : "";
-
     const cols = pair
       .map(
         (bound) => `
@@ -195,9 +203,7 @@ function renderWorkStation(st, arrivals, statusByLine) {
     return `
       <div class="station-card">
         <div class="station-top">
-          <span class="tfl-line-badge" style="background:${style.bg};color:${style.fg};${borderCss}">
-            ${style.name}: ${status}
-          </span>
+          ${lineBadge(lineId, statusByLine)}
         </div>
         <div class="station-deps work-dirs">${cols}</div>
       </div>`;
