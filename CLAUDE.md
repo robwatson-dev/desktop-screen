@@ -24,7 +24,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
   - `/api/bus-departures?stop=`: scrapes the bustimes.org departures HTML. Used for the TN17 stop that TfL doesn't cover.
   - `/api/eurostar`: the Realtime Trains new API (data.rtt.io), using `RTT_TOKEN` as a Bearer token. Limited to 1,000 calls a day.
   - `/api/music-news`: Louder RSS (which includes Metal Hammer), plus Google News RSS for kerrang.com.
-  - `/api/new-releases`: Rob's Tidal New Release Mix (openapi.tidal.com/v2), going mix → playlist → tracks → albums with cover art. It needs `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`, plus a one-time sign-in at `/tidal/login` (PKCE, scope `recommendations.read`). The refresh token lives in `.cache/tidal-token.json`. Tracks and albums are read with an app-only (client credentials) token. Album links use `tidal://album/ID`, which opens the Tidal app installed on Rob's Mac.
+  - `/api/new-releases`: Rob's Tidal New Release Mix (openapi.tidal.com/v2), going mix → playlist → tracks → albums with cover art. It needs `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`, plus a one-time sign-in at `/tidal/login` (PKCE, scope `recommendations.read`). The redirect URI is the board page itself, `http://localhost:3000` with no trailing slash, which must match the Tidal app exactly or login gives error 11102 (override with `TIDAL_REDIRECT_URI`); the server spots Tidal's `?code=&state=` there, saves the token and redirects to `/#releases`. Sign-in errors show on the New Releases tab. The app must have the `recommendations.read` scope ticked (error 1002 = scope not allowed). The device-code sign-in isn't allowed for this app. The refresh token lives in `.cache/tidal-token.json`. Tracks and albums are read with an app-only (client credentials) token. Album links use `tidal://album/ID`, which opens the Tidal app installed on Rob's Mac.
 - **Front end** is ES modules in `js/`. `main.js` runs `refreshAll` every 60s. `sidebar.js` rotates the sidebar panels every 10s (`data-duration`).
   - `config.js` holds the stations, bus stops (each with `area` and `source`: tfl or bustimes), National Rail pairs, Eurostar, places and news feeds. Rob edits this file directly.
   - `tfl-stations.js` holds `initStationTabs`, which drives every `.tabs[role=tablist]`. The sidebar area bar (`data-switches-area`) toggles every `[data-area]` element (E7 = home, W1 = work, TN17). This file also holds `lineBadge()`.
@@ -71,10 +71,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
 
 ## Pending
 
-- `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET` aren't set yet. The Tidal calls are written from the published API spec but haven't run against the live API. On first sign-in, check:
-  - whether `recommendations.read` alone is enough for the mix (the spec also lists `r_usr`, which is internal-only);
-  - whether the token exchange works without the client secret;
-  - whether `tidal://album/ID` opens the album in the app.
+- Tidal works live (10 Dec 2026): `recommendations.read` alone is enough for the mix, and the code exchange sends the client secret and scope like Tidal's SDK. Still unconfirmed: whether `tidal://album/ID` opens the exact album in the app.
 - `RDM_API_KEY` and `RTT_TOKEN` aren't set yet. TN17 trains and Eurostar haven't been tested with live data. Once the keys are in, check that STP and operator ES return Paris and Brussels services.
 
 ## Working rules

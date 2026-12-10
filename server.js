@@ -655,7 +655,7 @@ async function handleMusicNewsApi(res) {
 }
 
 // ---- Tidal: the signed-in user's New Release Mix, grouped into albums ----
-// One-time sign-in: register http://localhost:3000/tidal/callback as a redirect URI on the app at
+// One-time sign-in: register http://localhost:3000 (the board page, no trailing slash) as the redirect URI on the app at
 // developer.tidal.com, put TIDAL_CLIENT_ID and TIDAL_CLIENT_SECRET in .env, then open /tidal/login.
 // The refresh token is kept in .cache/tidal-token.json (gitignored), never sent to the browser.
 const TIDAL_API = "https://openapi.tidal.com/v2";
@@ -668,6 +668,7 @@ const tidalLogins = new Map(); // state -> { verifier, redirectUri }
 let tidalUserToken = null; // { accessToken, expires }
 let tidalAppToken = null;
 let newReleasesCache = null;
+let tidalSignInError = null; // shown on the New Releases tab after a failed sign-in
 
 const tidalConfigured = () => Boolean(process.env.TIDAL_CLIENT_ID && process.env.TIDAL_CLIENT_SECRET);
 
@@ -712,7 +713,9 @@ async function tidalUserAccessToken() {
   const json = await tidalTokenRequest({
     grant_type: "refresh_token",
     refresh_token: refreshToken,
-    client_id: process.env.TIDAL_CLIENT_ID
+    client_id: process.env.TIDAL_CLIENT_ID,
+    client_secret: process.env.TIDAL_CLIENT_SECRET,
+    scope: TIDAL_SCOPES
   });
   if (json.refresh_token && json.refresh_token !== refreshToken) saveTidalRefreshToken(json.refresh_token);
   tidalUserToken = { accessToken: json.access_token, expires: Date.now() + (json.expires_in - 60) * 1000 };
@@ -780,7 +783,7 @@ async function handleNewReleasesApi(res) {
   try {
     const userToken = await tidalUserAccessToken();
     if (!userToken) {
-      sendJson(res, 200, { state: "signin", albums: [] });
+      sendJson(res, 200, { state: "signin", error: tidalSignInError, albums: [] });
       return;
     }
     // Mix -> its playlist -> the tracks on it.
@@ -833,8 +836,9 @@ async function handleNewReleasesApi(res) {
   }
 }
 
-function tidalRedirectUri(req) {
-  return `http://${req.headers.host || `localhost:${PORT}`}/tidal/callback`;
+// Tidal sends the browser back to the board page itself; must match the app's redirect URI exactly.
+function tidalRedirectUri() {
+  return process.env.TIDAL_REDIRECT_URI || `http://localhost:${PORT}`;
 }
 
 function sendHtml(res, statusCode, message) {
@@ -852,7 +856,7 @@ function handleTidalLogin(req, res) {
   const verifier = crypto.randomBytes(48).toString("base64url");
   const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
   const state = crypto.randomBytes(16).toString("hex");
-  const redirectUri = tidalRedirectUri(req);
+  const redirectUri = tidalRedirectUri();
   tidalLogins.set(state, { verifier, redirectUri, expires: Date.now() + 10 * 60 * 1000 });
   const params = new URLSearchParams({
     response_type: "code",
@@ -867,35 +871,39 @@ function handleTidalLogin(req, res) {
   res.end();
 }
 
-// Step 2: Tidal sends the browser back with a code; swap it for tokens and keep the refresh token.
+// Step 2: Tidal sends the browser back with a code; swap it for tokens, keep the refresh token,
+// then go straight back to the board (any error is shown on the New Releases tab).
 async function handleTidalCallback(reqUrl, res) {
+  const backToBoard = () => {
+    res.writeHead(302, { Location: "/#releases" });
+    res.end();
+  };
   const state = reqUrl.searchParams.get("state");
   const login = tidalLogins.get(state);
   tidalLogins.delete(state);
-  if (reqUrl.searchParams.get("error")) {
-    sendHtml(res, 400, `Tidal sign-in was cancelled or refused: ${reqUrl.searchParams.get("error")}`);
-    return;
-  }
-  if (!login || login.expires < Date.now()) {
-    sendHtml(res, 400, 'Sign-in expired. <a style="color:#38bdf8" href="/tidal/login">Try again</a>.');
-    return;
-  }
   try {
+    const refused = reqUrl.searchParams.get("error");
+    if (refused) throw new Error(`Tidal refused the sign-in (${reqUrl.searchParams.get("error_description") || refused})`);
+    if (!login || login.expires < Date.now()) throw new Error("the sign-in took too long or the server restarted");
     const json = await tidalTokenRequest({
       grant_type: "authorization_code",
       code: reqUrl.searchParams.get("code") || "",
       redirect_uri: login.redirectUri,
       client_id: process.env.TIDAL_CLIENT_ID,
-      code_verifier: login.verifier
+      client_secret: process.env.TIDAL_CLIENT_SECRET,
+      code_verifier: login.verifier,
+      scope: TIDAL_SCOPES
     });
     if (!json.refresh_token) throw new Error("Tidal returned no refresh token");
     saveTidalRefreshToken(json.refresh_token);
     tidalUserToken = { accessToken: json.access_token, expires: Date.now() + (json.expires_in - 60) * 1000 };
+    tidalSignInError = null;
     newReleasesCache = null;
-    sendHtml(res, 200, 'Signed in to Tidal. <a style="color:#38bdf8" href="/#releases">Back to the board</a>.');
   } catch (err) {
-    sendHtml(res, 502, err.message.replace(/</g, "&lt;"));
+    console.warn(`Tidal sign-in failed: ${err.message}`);
+    tidalSignInError = err.message;
   }
+  backToBoard();
 }
 
 function serveStaticFile(pathname, res) {
@@ -920,7 +928,7 @@ function serveStaticFile(pathname, res) {
   });
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
 
   if (reqUrl.pathname === "/api/news") {
@@ -961,7 +969,11 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (reqUrl.pathname === "/tidal/callback") {
+  const isTidalReturn =
+    reqUrl.searchParams.has("state") &&
+    (reqUrl.searchParams.has("code") || reqUrl.searchParams.has("error")) &&
+    reqUrl.pathname === new URL(tidalRedirectUri()).pathname;
+  if (reqUrl.pathname === "/tidal/callback" || isTidalReturn) {
     await handleTidalCallback(reqUrl, res);
     return;
   }
@@ -976,8 +988,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   serveStaticFile(reqUrl.pathname, res);
-});
+}
 
-server.listen(PORT, () => {
+http.createServer(handleRequest).listen(PORT, () => {
   console.log(`Wallboard running at http://localhost:${PORT}`);
 });

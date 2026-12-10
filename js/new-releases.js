@@ -65,7 +65,8 @@ export async function updateNewReleases() {
       return;
     }
     if (data.state === "signin") {
-      showMessage('<a class="release-signin" href="/tidal/login">Sign in to Tidal</a> to show your New Release Mix.');
+      const failed = data.error ? `Sign-in failed: ${esc(data.error)}. ` : "";
+      showMessage(`${failed}<a class="release-signin" href="/tidal/login">Sign in to Tidal</a> to show your New Release Mix.`);
       return;
     }
     if (!data.albums.length) {
