@@ -1,6 +1,6 @@
 import { setHtml, renderMutedRow } from "./dom.js";
 
-const MAX_ROWS = 12;
+const MAX_ROWS = 6;
 
 // "45m ago", "3h ago", "2d ago" from the publish time.
 function ago(iso) {

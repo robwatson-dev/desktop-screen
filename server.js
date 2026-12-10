@@ -212,7 +212,12 @@ async function lookupRoute(callsign) {
   const data = await response.json();
   const fr = data?.response?.flightroute;
   const route = fr
-    ? { origin: fr.origin?.iata_code || null, destination: fr.destination?.iata_code || null }
+    ? {
+        origin: fr.origin?.iata_code || null,
+        destination: fr.destination?.iata_code || null,
+        originCity: fr.origin?.municipality || null,
+        destinationCity: fr.destination?.municipality || null
+      }
     : null;
   ROUTE_CACHE.set(callsign, { route, expires: Date.now() + (route ? ROUTE_TTL_MS : UNKNOWN_ROUTE_TTL_MS) });
   return route;

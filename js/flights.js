@@ -1,5 +1,5 @@
 import { CONFIG } from "./config.js";
-import { setHtml, renderMutedRow } from "./dom.js";
+import { setHtml } from "./dom.js";
 
 // Anything above this is treated as flying overhead (not arriving/departing LHR or LCY).
 const MAX_ALTITUDE_FT = 7000;
@@ -19,9 +19,9 @@ const AIRPORTS = {
 };
 
 const SAMPLE_FLIGHTS = [
-  { cs: "BAW432", origin: "United Kingdom", alt: "3,450 ft", spd: "165 kt", airport: "LHR", dir: "in" },
-  { cs: "CFE8462", origin: "United Kingdom", alt: "1,900 ft", spd: "150 kt", airport: "LCY", dir: "out" },
-  { cs: "KLM1015", origin: "Netherlands", alt: "4,200 ft", spd: "190 kt", airport: "LCY", dir: "in" }
+  { cs: "BAW432", place: "Madrid", alt: "3,450", spd: "165", airport: "LHR", dir: "in" },
+  { cs: "CFE8462", place: "Edinburgh", alt: "1,900", spd: "150", airport: "LCY", dir: "out" },
+  { cs: "KLM1015", place: "Amsterdam", alt: "4,200", spd: "190", airport: "LCY", dir: "in" }
 ];
 
 function distanceKm(lat1, lon1, lat2, lon2) {
@@ -81,19 +81,35 @@ function resolveAirport(flight, routes) {
   if (!(flight.callsign in routes)) return flight.guess;
   const route = routes[flight.callsign];
   if (!route) return AIRLINE_CALLSIGN.test(flight.callsign) ? flight.guess : null;
-  if (AIRPORTS[route.destination]) return { airport: route.destination, dir: "in" };
-  if (AIRPORTS[route.origin]) return { airport: route.origin, dir: "out" };
+  if (AIRPORTS[route.destination])
+    return { airport: route.destination, dir: "in", other: route.originCity || route.origin };
+  if (AIRPORTS[route.origin])
+    return { airport: route.origin, dir: "out", other: route.destinationCity || route.destination };
   return null;
 }
 
-function formatFlightRow(cs, origin, alt, spd, airport, dir) {
-  const label = `${airport} ${dir === "in" ? "arr" : "dep"}`;
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// One line of the departure board. "place" is the far end of the route (city from adsbdb),
+// or the aircraft's registration country when the route is unknown.
+function formatFlightRow(cs, place, alt, spd, airport, dir) {
+  const arriving = dir === "in";
   return `
-    <div class="row">
-      <div><span class="pill flight-${airport.toLowerCase()}-${dir}">${cs}</span> <span class="muted">${label} · ${origin}</span></div>
-      <div><strong>${alt}</strong> <span class="muted">${spd}</span></div>
+    <div class="fb-row">
+      <span class="fb-cell fb-flight">${esc(cs)}</span>
+      <span class="fb-cell fb-place">${esc(place).toUpperCase()}</span>
+      <span class="fb-cell fb-airport fb-${airport.toLowerCase()}">${esc(airport)}</span>
+      <span class="fb-cell fb-num">${esc(alt)}</span>
+      <span class="fb-cell fb-num">${esc(spd)}</span>
+      <span class="fb-cell fb-status ${arriving ? "is-arr" : "is-dep"}">${arriving ? "ARRIVING" : "DEPARTED"}</span>
     </div>`;
 }
+
+const BOARD_HEAD = `
+  <div class="fb-row fb-head">
+    <span>Flight</span><span>From / To</span><span>Apt</span>
+    <span class="fb-num">Feet</span><span class="fb-num">Kts</span><span>Status</span>
+  </div>`;
 
 export async function updateFlights() {
   const { lamin, lamax, lomin, lomax } = CONFIG.flightBox;
@@ -132,7 +148,7 @@ export async function updateFlights() {
       .slice(0, MAX_ROWS);
 
     if (!flights.length) {
-      setHtml("flightsList", renderMutedRow("No LHR / LCY arrivals or departures in range right now"));
+      setHtml("flightsList", BOARD_HEAD + `<div class="fb-note">No LHR / LCY arrivals or departures in range right now</div>`);
       return;
     }
 
@@ -140,20 +156,21 @@ export async function updateFlights() {
       .map((f) =>
         formatFlightRow(
           f.callsign,
-          f.origin,
-          `${Math.round(f.altFt).toLocaleString()} ft`,
-          f.spdKt != null ? `${Math.round(f.spdKt)} kt` : "",
+          f.other || f.origin,
+          Math.round(f.altFt).toLocaleString(),
+          f.spdKt != null ? String(Math.round(f.spdKt)) : "—",
           f.airport,
           f.dir
         )
       )
       .join("");
 
-    setHtml("flightsList", html);
+    setHtml("flightsList", BOARD_HEAD + html);
   } catch {
     const fallbackHtml =
-      SAMPLE_FLIGHTS.map((f) => formatFlightRow(f.cs, f.origin, f.alt, f.spd, f.airport, f.dir)).join("") +
-      `<div class="muted">Showing fallback sample if OpenSky rate-limits browser requests.</div>`;
+      BOARD_HEAD +
+      SAMPLE_FLIGHTS.map((f) => formatFlightRow(f.cs, f.place, f.alt, f.spd, f.airport, f.dir)).join("") +
+      `<div class="fb-note">Sample data: OpenSky is rate-limiting or unreachable.</div>`;
     setHtml("flightsList", fallbackHtml);
   }
 }

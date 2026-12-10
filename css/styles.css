@@ -8,6 +8,9 @@
   --accent: #38bdf8;
   --accent-2: #34d399;
   --warn: #fbbf24;
+  /* Space between panels (and between the panels and the news ticker) */
+  --panel-gap: 28px;
+  --ticker-height: 48px;
 }
 
 * {
@@ -20,7 +23,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  padding: 14px 14px 68px;
+  padding: 14px 14px calc(var(--ticker-height) + var(--panel-gap));
   min-height: 100vh;
 }
 
@@ -54,8 +57,8 @@ header h1 {
     "news    transport";
   grid-template-rows: auto 1fr;
   align-items: start;
-  gap: 14px;
-  margin-right: calc(var(--sidebar-width) + 14px);
+  gap: var(--panel-gap);
+  margin-right: calc(var(--sidebar-width) + var(--panel-gap));
 }
 
 .area-flights { grid-area: flights; }
@@ -78,12 +81,12 @@ header h1 {
   position: fixed;
   top: 14px;
   right: 14px;
-  bottom: 62px; /* clears the 48px news ticker */
+  bottom: calc(var(--ticker-height) + var(--panel-gap)); /* clears the news ticker */
   width: var(--sidebar-width);
   z-index: 40;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: calc(var(--panel-gap) * 0.7);
 }
 
 /* E7 / W1 / TN17 area tabs above the rotating panels */
@@ -349,7 +352,7 @@ header h1 {
     inset: auto;
     width: auto;
     height: 520px;
-    margin-top: 14px;
+    margin-top: var(--panel-gap);
   }
 }
 
@@ -435,6 +438,88 @@ header h1 {
 .pill.warn {
   background: rgba(251, 191, 36, 0.15);
   color: var(--warn);
+}
+
+/* Flights Overhead: airport departure board. Black board, amber dot-matrix-style text,
+   each value on its own split-flap tile (the mid line is the flap hinge). */
+.area-flights {
+  background: #0b0b0c;
+  border-color: #26262a;
+  box-shadow: inset 0 0 0 1px #000, 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.area-flights .card-title {
+  color: #ffb000;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.area-flights .card-sub {
+  color: #8a6a1f;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.flight-board {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+}
+
+.fb-row {
+  display: grid;
+  grid-template-columns: 9ch minmax(0, 1fr) 5ch 8ch 5ch 10ch;
+  gap: 5px;
+  align-items: stretch;
+}
+
+.fb-head {
+  color: #8a8a8f;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  padding: 0 2px 4px;
+  border-bottom: 1px solid #222;
+  margin-bottom: 2px;
+}
+
+.fb-head span { padding: 0 6px; }
+
+.fb-cell {
+  position: relative;
+  padding: 7px 6px;
+  border-radius: 3px;
+  background: linear-gradient(#1c1c1f 0 49%, #0e0e10 49% 51%, #17171a 51% 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 -1px 0 rgba(0, 0, 0, 0.6);
+  color: #ffc21a;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 6px rgba(255, 176, 0, 0.35);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.fb-num { text-align: right; }
+
+.fb-flight { color: #fff3c4; }
+
+/* Airport code keeps the old colour key: LHR blue, LCY green */
+.fb-airport.fb-lhr { color: #60a5fa; text-shadow: 0 0 6px rgba(96, 165, 250, 0.35); }
+.fb-airport.fb-lcy { color: #4ade80; text-shadow: 0 0 6px rgba(74, 222, 128, 0.35); }
+
+.fb-status.is-arr { color: #4ade80; text-shadow: 0 0 6px rgba(74, 222, 128, 0.4); }
+.fb-status.is-dep { color: #ffb000; }
+
+.fb-note {
+  color: #8a6a1f;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  padding: 6px 2px 0;
 }
 
 /* Flights: LHR = blue, LCY = green; inbound (arrivals) = lighter shade */
@@ -669,7 +754,7 @@ header h1 {
   bottom: 0;
   left: 0;
   right: 0;
-  height: 48px;
+  height: var(--ticker-height);
   background: var(--panel);
   border-top: 1px solid var(--border);
   display: flex;
