@@ -1,5 +1,6 @@
 import { CONFIG } from "./config.js";
-import { setHtml, renderMutedRow, formatMinutesUntil, minutesUntil, minutesLate, delayTag, DELAY_THRESHOLD_MIN } from "./dom.js";
+import { setHtml, renderMutedRow, minutesLate, DELAY_THRESHOLD_MIN } from "./dom.js";
+import { flapSlot, fillFlapSlots } from "./split-flap.js";
 
 const SOUTHEASTERN = "#389cff";
 
@@ -11,44 +12,49 @@ function delayOf(svc) {
   return late !== null && late >= DELAY_THRESHOLD_MIN ? { mins: late } : null;
 }
 
-// "12 min (17:52)" like the TfL rows, using the expected time when the train is running late.
-function renderTime(svc, delay) {
-  if (svc.cancelled) return `<span class="dep-status is-bad">Cancelled</span> <span class="muted">(${svc.std})</span>`;
-  if (delay && delay.mins === null) return `${delayTag()} <span class="muted">(${svc.std})</span>`;
-  const expected = /^\d{2}:\d{2}$/.test(svc.etd || "") ? svc.etd : svc.std;
-  const mins = minutesUntil(expected);
-  const when = mins === null ? "" : `${formatMinutesUntil(Math.max(0, mins) * 60)} `;
-  if (delay) {
-    return `${delayTag(delay.mins)} ${when}<span class="muted">(<s>${svc.std}</s> <span class="dep-status is-late">${expected}</span>)</span>`;
-  }
-  return `${when}<span class="muted">(${svc.std})</span>`;
+// The Expected column, as on a station board: ON TIME, EXP 17:52, DELAYED or CANCELLED.
+function expectedOf(svc, delay) {
+  if (svc.cancelled) return { text: "CANCELLED", cls: "is-bad" };
+  if (delay && delay.mins === null) return { text: "DELAYED", cls: "is-late" };
+  if (delay) return { text: `EXP ${svc.etd}`, cls: "is-late" };
+  if (/on time/i.test(svc.etd || "") || /^\d{2}:\d{2}$/.test(svc.etd || "")) return { text: "ON TIME", cls: "is-ok" };
+  return { text: String(svc.etd || "").toUpperCase(), cls: "" };
 }
 
 // "London Charing Cross" -> "Charing Cross": saves room now the boards are half width.
 // London Bridge keeps its name, as "Bridge" alone would make no sense.
 const shortName = (name = "") => (/^London Bridge/.test(name) ? name : name.replace(/^London /, ""));
+// Split-flap boards are narrow, so use the abbreviations real station boards use.
+const boardName = (name = "") =>
+  shortName(name).replace(/Charing Cross/, "Charing X").replace(/ Street\b/, " St").replace(/London Bridge/, "London Bdg");
+
+const NR_ROWS_DEFAULT = 8;
 
 // A serviceID is the train's number plus the station's code ("11542808CHRX____",
 // "11542808LNDNBDE_"), so the number alone identifies the same train at each London station.
 const trainKey = (id) => (id ? id.replace(/[A-Z_]+$/, "") : null);
 
 function renderStation(st, data) {
-  const rows = data.services.length
-    ? data.services
-        .slice(0, st.limit || 8)
-        .map(
-          (svc) => {
-            const delay = delayOf(svc);
-            return `
-            <div class="dep-item${svc.cancelled ? " is-cancelled" : ""}${delay ? " is-delayed" : ""}">
-              <span class="dep-dot" style="background:${SOUTHEASTERN};"></span>
-              <span class="dep-dest">${svc.from ? `${shortName(svc.from)} <span class="muted">→ ${shortName(svc.destination)}</span>` : shortName(svc.destination)}${svc.platform ? ` <span class="muted">· Plat ${svc.platform}</span>` : ""}</span>
-              <span class="dep-time">${renderTime(svc, delay)}</span>
-            </div>`;
-          }
-        )
-        .join("")
-    : `<div class="muted station-no-deps">No departures in the next couple of hours</div>`;
+  const limit = st.limit || NR_ROWS_DEFAULT;
+  // The London (All) board lists trains by the London station they leave from.
+  const merged = Array.isArray(st.crs);
+  const fields = [
+    { key: "time", label: "Time", width: 5 },
+    { key: "place", label: merged ? "From" : "To", width: 10 },
+    { key: "expected", label: "Expected", width: 9 }
+  ];
+  const rows = data.services.slice(0, limit).map((svc) => {
+    const expected = expectedOf(svc, delayOf(svc));
+    return {
+      values: { time: svc.std, place: boardName(svc.from || svc.destination), expected: expected.text },
+      classes: { place: svc.cancelled ? "is-dim" : "", expected: expected.cls }
+    };
+  });
+  const id = `nr|${[].concat(st.crs).join(",")}|${st.filterCrs || ""}`;
+  const board = flapSlot(id, { rows: limit, fields }, rows);
+  const deps = data.services.length
+    ? board
+    : `${board}<div class="muted station-no-deps">No departures in the next couple of hours</div>`;
 
   const operators = [...new Set(data.services.map((s) => s.operator).filter(Boolean))];
   const badges = (operators.length ? operators : ["National Rail"])
@@ -64,7 +70,7 @@ function renderStation(st, data) {
       </div>
       ${messages}
       <div class="dir-heading">${st.heading || "Departures"}</div>
-      <div class="station-deps">${rows}</div>
+      <div class="station-deps">${deps}</div>
     </div>`;
 }
 
@@ -127,4 +133,5 @@ export async function updateNationalRail() {
   );
   // Two or more stations sit side by side, each taking an equal share of the width.
   setHtml("stationsTn17", cards.length > 1 ? `<div class="nr-columns">${cards.join("")}</div>` : cards.join(""));
+  fillFlapSlots(document.getElementById("stationsTn17"));
 }

@@ -90,18 +90,23 @@ class Flap {
 }
 
 // fields: [{ key, label, width (characters), align: "left" | "right" }]
-// Returns { setRows(rows) } where each row is { values: { key: text }, classes: { key: "css classes" } }.
-export function createSplitFlapBoard(container, { rows, fields }) {
+// head: show the field labels above the rows (default true).
+// Returns { setRows(rows) } where each row is
+// { values: { key: text }, classes: { key: "css classes" } }.
+export function createSplitFlapBoard(container, { rows, fields, head: showHead = true }) {
   container.innerHTML = "";
   container.classList.add("splitflap");
   container.style.setProperty("--sf-chars", String(fields.reduce((n, f) => n + f.width, 0)));
   container.style.setProperty("--sf-fields", String(fields.length));
 
-  const head = document.createElement("div");
-  head.className = "sf-row sf-head";
-  head.innerHTML = fields
-    .map((f) => `<span class="${f.align === "right" ? "is-right" : ""}" style="--w:${f.width}">${f.label}</span>`)
-    .join("");
+  if (showHead) {
+    const head = document.createElement("div");
+    head.className = "sf-row sf-head";
+    head.innerHTML = fields
+        .map((f) => `<span class="${f.align === "right" ? "is-right" : ""}" style="--w:${f.width}">${f.label}</span>`)
+        .join("");
+    container.append(head);
+  }
 
   const body = document.createElement("div");
   body.className = "sf-rows";
@@ -121,7 +126,7 @@ export function createSplitFlapBoard(container, { rows, fields }) {
     return cells;
   });
 
-  container.append(head, body);
+  container.append(body);
 
   return {
     setRows(data) {
@@ -140,4 +145,34 @@ export function createSplitFlapBoard(container, { rows, fields }) {
       });
     }
   };
+}
+
+// Boards inside panels that are re-rendered as HTML every refresh. The panel's HTML holds a
+// placeholder from flapSlot(); fillFlapSlots() then puts the same board element back in it,
+// so its tiles keep their characters and only the changed ones flip.
+const slotBoards = new Map(); // id -> { el, board, sig }
+const pendingSlots = new Map(); // id -> { opts, rows }
+
+export function flapSlot(id, opts, rows) {
+  pendingSlots.set(id, { opts, rows });
+  return `<div class="flap-slot" data-flap-id="${id}"></div>`;
+}
+
+export function fillFlapSlots(root) {
+  if (!root) return;
+  root.querySelectorAll(".flap-slot[data-flap-id]").forEach((slot) => {
+    const id = slot.dataset.flapId;
+    const pending = pendingSlots.get(id);
+    if (!pending) return;
+    pendingSlots.delete(id);
+    const sig = JSON.stringify(pending.opts);
+    let entry = slotBoards.get(id);
+    if (!entry || entry.sig !== sig) {
+      const el = document.createElement("div");
+      entry = { el, board: createSplitFlapBoard(el, pending.opts), sig };
+      slotBoards.set(id, entry);
+    }
+    slot.replaceWith(entry.el);
+    entry.board.setRows(pending.rows);
+  });
 }

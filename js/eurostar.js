@@ -1,5 +1,6 @@
 import { CONFIG } from "./config.js";
-import { setHtml, renderMutedRow, delayTag, DELAY_THRESHOLD_MIN } from "./dom.js";
+import { setHtml, renderMutedRow, DELAY_THRESHOLD_MIN } from "./dom.js";
+import { flapSlot, fillFlapSlots } from "./split-flap.js";
 
 const EUROSTAR_YELLOW = "#ffde00";
 const MAX_ROWS = 8;
@@ -7,33 +8,42 @@ const MAX_ROWS = 8;
 const londonTime = (iso) =>
   iso ? new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "--:--";
 
-function renderStatus(call, verb) {
-  if (call.cancelled) return `<span class="dep-status is-bad">Cancelled</span>`;
+// Split-flap boards are narrow: "Paris Nord" -> "Paris", "Brussels Midi" -> "Brussels".
+const boardPlace = (place = "") =>
+  place
+    .split(" & ")
+    .map((p) => p.replace(/\s+(Gare du Nord|Nord|Midi|Zuid|Centraal|Centrale|Central|Hbf)$/i, ""))
+    .join(" & ");
+
+// The Expected column, like the TN17 boards: ON TIME, EXP 17:52, DELAYED, CANCELLED, or
+// DEPARTED / ARRIVED once the train has gone.
+function expectedOf(call, done) {
+  if (call.cancelled) return { text: "CANCELLED", cls: "is-bad" };
   const delayed = call.lateMins !== null && call.lateMins >= DELAY_THRESHOLD_MIN;
-  if (call.done) return `<span class="muted">${verb} ${londonTime(call.expected)}</span>${delayed ? ` ${delayTag(call.lateMins)}` : ""}`;
-  if (delayed) return `${delayTag(call.lateMins)}<span class="dep-status is-late">${londonTime(call.expected)}</span>`;
-  return `<span class="muted">${call.expected ? "On time" : "Scheduled"}</span>`;
+  if (call.done) return { text: done, cls: "is-dim" };
+  if (delayed) return { text: `EXP ${londonTime(call.expected)}`, cls: "is-late" };
+  return call.expected ? { text: "ON TIME", cls: "is-ok" } : { text: "SCHEDULED", cls: "" };
 }
 
-function renderColumn(title, calls, verb) {
+function renderColumn(id, title, calls, placeLabel, done) {
   // Departed / arrived trains drop off once the next ones are on the board.
   const upcoming = calls.filter((c) => !c.done);
   const shown = (upcoming.length >= MAX_ROWS ? upcoming : calls.slice(-Math.max(MAX_ROWS, upcoming.length))).slice(0, MAX_ROWS);
-  const rows = shown.length
-    ? shown
-        .map((c) => {
-          const delayed = !c.cancelled && c.lateMins !== null && c.lateMins >= DELAY_THRESHOLD_MIN;
-          return `
-            <div class="dep-item${c.cancelled ? " is-cancelled" : ""}${delayed ? " is-delayed" : ""}">
-              <span class="dep-dot" style="background:${EUROSTAR_YELLOW};"></span>
-              <span class="dep-time es-time">${londonTime(c.scheduled)}</span>
-              <span class="dep-dest">${c.place}${c.platform ? ` <span class="muted">· Plat ${c.platform}</span>` : ""}</span>
-              <span class="dep-time">${renderStatus(c, verb)}</span>
-            </div>`;
-        })
-        .join("")
-    : `<div class="muted station-no-deps">None in the next few hours</div>`;
-  return `<div class="dir-col"><div class="dir-heading">${title}</div>${rows}</div>`;
+  const fields = [
+    { key: "time", label: "Time", width: 5 },
+    { key: "place", label: placeLabel, width: 10 },
+    { key: "expected", label: "Expected", width: 9 }
+  ];
+  const rows = shown.map((c) => {
+    const expected = expectedOf(c, done);
+    return {
+      values: { time: londonTime(c.scheduled), place: boardPlace(c.place), expected: expected.text },
+      classes: { place: c.cancelled || c.done ? "is-dim" : "", expected: expected.cls }
+    };
+  });
+  const board = flapSlot(id, { rows: MAX_ROWS, fields }, rows);
+  const empty = shown.length ? "" : `<div class="muted station-no-deps">None in the next few hours</div>`;
+  return `<div class="dir-col"><div class="dir-heading">${title}</div>${board}${empty}</div>`;
 }
 
 export async function updateEurostar() {
@@ -52,12 +62,13 @@ export async function updateEurostar() {
           <div class="station-lines"><span class="tfl-line-badge" style="background:${EUROSTAR_YELLOW};color:#0b0f17;">Eurostar</span></div>
         </div>
         <div class="station-deps work-dirs">
-          ${renderColumn("Departures", data.departures || [], "Left")}
-          ${renderColumn("Arrivals", data.arrivals || [], "Arrived")}
+          ${renderColumn("es|departures", "Departures", data.departures || [], "To", "DEPARTED")}
+          ${renderColumn("es|arrivals", "Arrivals", data.arrivals || [], "From", "ARRIVED")}
         </div>
         <div class="muted">${updated}</div>
       </div>`
     );
+    fillFlapSlots(document.getElementById("eurostarBoard"));
   } catch (err) {
     setHtml("eurostarBoard", renderMutedRow(err.message));
   }

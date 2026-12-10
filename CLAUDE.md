@@ -49,6 +49,8 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
     - W1 is intentionally blank.
     - TN17 shows the route 5 towards Maidstone from Cranbrook, opp Congregational Church (stop 2400A023550A, via bustimes).
   - Eurostar: St Pancras (STP) arrivals and departures for operator ES.
+  - TN17 and Eurostar boards use the same split-flap tiles as the flights board (Time, To/From, Expected), via `flapSlot`/`fillFlapSlots` in `js/split-flap.js`, which keep each board's tiles between refreshes. Station names are abbreviated to fit (Charing X, Cannon St, Paris, Brussels).
+  - Tried on the TfL (E7/W1) tube boards too, but Rob thought it looked terrible there and it was reverted. Keep tube boards as plain rows.
   - Delayed or cancelled trains and buses are highlighted.
   - TfL line badges are split pills. "Good service" is hidden, and delays and severe disruption are highlighted.
 - **Sidebar**: area tabs (E7 / W1 / TN17) sit above the rotating panels.
