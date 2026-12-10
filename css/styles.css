@@ -1025,6 +1025,9 @@ header h1 {
   padding: 10px 2px;
 }
 
+.release-sonos { color: #4ade80; font-weight: 600; }
+.release-sonos-error { color: #f87171; }
+
 .release-signin { color: var(--accent); font-weight: 600; }
 
 /* Each source has its own colour */

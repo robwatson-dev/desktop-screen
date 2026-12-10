@@ -1,5 +1,6 @@
 import http from "node:http";
 import crypto from "node:crypto";
+import dgram from "node:dgram";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -836,6 +837,128 @@ async function handleNewReleasesApi(res) {
   }
 }
 
+// --- Sonos: play a Tidal album on a room, via the speakers' local UPnP/SOAP API (port 1400, same network only) ---
+// Unofficial but long-standing (SoCo / Home Assistant use it). The board only calls this when E7 (home) is selected.
+const SONOS_ROOM = process.env.SONOS_ROOM || "Office";
+const SONOS_STATE_FILE = path.join(__dirname, ".cache", "sonos.json");
+const SONOS_HOST_TTL_MS = 10 * 60 * 1000;
+const TIDAL_SONOS_SID = 174; // Tidal's service id on Sonos
+const TIDAL_SONOS_DESC = "SA_RINCON44551_X_#Svc44551-0-Token"; // 44551 = 174 * 256 + 7
+let sonosCoordinator = null; // { host, uuid, expires }
+
+const xmlEscape = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// One SSDP search; resolves with the IP of the first Sonos speaker that answers.
+function discoverSonosHost(timeoutMs = 3000) {
+  return new Promise((resolve, reject) => {
+    const socket = dgram.createSocket("udp4");
+    const done = (err, host) => {
+      clearTimeout(timer);
+      socket.close();
+      err ? reject(err) : resolve(host);
+    };
+    const timer = setTimeout(() => done(new Error("no Sonos speakers found on this network")), timeoutMs);
+    socket.on("message", (msg) => {
+      const location = /^location:\s*(\S+)/im.exec(msg.toString())?.[1];
+      if (location && /sonos/i.test(msg.toString())) done(null, new URL(location).hostname);
+    });
+    socket.on("error", (err) => done(err));
+    const search = Buffer.from(
+      "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\n" +
+        "ST: urn:schemas-upnp-org:device:ZonePlayer:1\r\n\r\n"
+    );
+    socket.bind(() => socket.send(search, 1900, "239.255.255.250"));
+  });
+}
+
+async function sonosSoap(host, controlPath, service, action, args = {}) {
+  const body = Object.entries(args).map(([k, v]) => `<${k}>${xmlEscape(v)}</${k}>`).join("");
+  const res = await fetch(`http://${host}:1400${controlPath}`, {
+    method: "POST",
+    headers: { "Content-Type": 'text/xml; charset="utf-8"', SOAPACTION: `"urn:schemas-upnp-org:service:${service}:1#${action}"` },
+    body:
+      '<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" ' +
+      's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>' +
+      `<u:${action} xmlns:u="urn:schemas-upnp-org:service:${service}:1">${body}</u:${action}></s:Body></s:Envelope>`,
+    signal: AbortSignal.timeout(5000)
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Sonos ${action} failed (${/<errorCode>(\d+)/.exec(text)?.[1] || res.status})`);
+  return decodeXmlEntities(text);
+}
+
+const avTransport = (host, action, args) =>
+  sonosSoap(host, "/MediaRenderer/AVTransport/Control", "AVTransport", action, { InstanceID: 0, ...args });
+
+// Finds the group coordinator for SONOS_ROOM (commands must go to the coordinator if the room is grouped).
+async function sonosRoomCoordinator() {
+  if (sonosCoordinator && sonosCoordinator.expires > Date.now()) return sonosCoordinator;
+  const anyHost = process.env.SONOS_HOST || (await discoverSonosHost());
+  const state = await sonosSoap(anyHost, "/ZoneGroupTopology/Control", "ZoneGroupTopology", "GetZoneGroupState");
+  for (const group of state.match(/<ZoneGroup [\s\S]*?<\/ZoneGroup>/g) || []) {
+    const room = new RegExp(`<ZoneGroupMember[^>]*ZoneName="${SONOS_ROOM.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`, "i");
+    if (!room.test(group)) continue;
+    const uuid = /Coordinator="([^"]+)"/.exec(group)[1];
+    const member = new RegExp(`<ZoneGroupMember[^>]*UUID="${uuid}"[^>]*Location="http://([^:/"]+)`).exec(group);
+    sonosCoordinator = { host: member[1], uuid, expires: Date.now() + SONOS_HOST_TTL_MS };
+    return sonosCoordinator;
+  }
+  throw new Error(`no Sonos room called "${SONOS_ROOM}"`);
+}
+
+// Tidal's account number on this Sonos system ("sn"), read once from anything Tidal in the favourites or queue.
+async function tidalSonosAccount(host) {
+  if (process.env.SONOS_TIDAL_SN) return process.env.SONOS_TIDAL_SN;
+  try {
+    const saved = JSON.parse(fs.readFileSync(SONOS_STATE_FILE, "utf8"));
+    if (saved.tidalSn) return saved.tidalSn;
+  } catch {}
+  for (const objectId of ["FV:2", "Q:0"]) {
+    const listing = await sonosSoap(host, "/MediaServer/ContentDirectory/Control", "ContentDirectory", "Browse", {
+      ObjectID: objectId, BrowseFlag: "BrowseDirectChildren", Filter: "*", StartingIndex: 0, RequestedCount: 100, SortCriteria: ""
+    });
+    const sn = new RegExp(`sid=${TIDAL_SONOS_SID}&(?:amp;)?flags=\\d+&(?:amp;)?sn=(\\d+)`).exec(listing)?.[1];
+    if (sn) {
+      fs.mkdirSync(path.dirname(SONOS_STATE_FILE), { recursive: true });
+      fs.writeFileSync(SONOS_STATE_FILE, JSON.stringify({ tidalSn: sn }));
+      return sn;
+    }
+  }
+  throw new Error("couldn't find Tidal on Sonos: play anything from Tidal in the Sonos app once, then try again");
+}
+
+async function handleSonosPlayAlbum(req, res) {
+  if (req.method !== "POST") return sendJson(res, 405, { error: "use POST" });
+  const reqUrl = new URL(req.url, "http://localhost");
+  const albumId = reqUrl.searchParams.get("id") || "";
+  if (!/^\d+$/.test(albumId)) return sendJson(res, 400, { error: "album id must be numeric" });
+  try {
+    const { host, uuid } = await sonosRoomCoordinator();
+    const sn = await tidalSonosAccount(host);
+    const itemId = `1004206calbum%2f${albumId}`;
+    const metadata =
+      '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" ' +
+      'xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">' +
+      `<item id="${itemId}" parentID="" restricted="true"><dc:title></dc:title>` +
+      "<upnp:class>object.container.album.musicAlbum</upnp:class>" +
+      `<desc id="cdudn" nameSpace="urn:schemas-rinconnetworks-com:metadata-1-0/">${TIDAL_SONOS_DESC}</desc></item></DIDL-Lite>`;
+
+    await avTransport(host, "RemoveAllTracksFromQueue");
+    await avTransport(host, "AddURIToQueue", {
+      EnqueuedURI: `x-rincon-cpcontainer:${itemId}?sid=${TIDAL_SONOS_SID}&flags=8300&sn=${sn}`,
+      EnqueuedURIMetaData: metadata,
+      DesiredFirstTrackNumberEnqueued: 0,
+      EnqueueAsNext: 0
+    });
+    await avTransport(host, "SetAVTransportURI", { CurrentURI: `x-rincon-queue:${uuid}#0`, CurrentURIMetaData: "" });
+    await avTransport(host, "Play", { Speed: 1 });
+    sendJson(res, 200, { ok: true, room: SONOS_ROOM });
+  } catch (err) {
+    sonosCoordinator = null; // rediscover next time (speaker may have changed IP)
+    sendJson(res, 502, { error: err.message, room: SONOS_ROOM });
+  }
+}
+
 // Tidal sends the browser back to the board page itself; must match the app's redirect URI exactly.
 function tidalRedirectUri() {
   return process.env.TIDAL_REDIRECT_URI || `http://localhost:${PORT}`;
@@ -961,6 +1084,11 @@ async function handleRequest(req, res) {
   }
   if (reqUrl.pathname === "/api/new-releases") {
     await handleNewReleasesApi(res);
+    return;
+  }
+
+  if (reqUrl.pathname === "/api/sonos/play-album") {
+    await handleSonosPlayAlbum(req, res);
     return;
   }
 

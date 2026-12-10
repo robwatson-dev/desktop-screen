@@ -23,15 +23,15 @@
       <div class="card-header">
         <span class="card-title">Music</span>
         <div class="tabs" role="tablist" aria-label="Music">
-          <button class="tab is-active" role="tab" aria-selected="true" aria-controls="musicNewsPanel" data-tab="news">News</button>
-          <button class="tab" role="tab" aria-selected="false" aria-controls="newReleasesPanel" data-tab="releases">New Releases</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="musicNewsPanel" data-tab="news">News</button>
+          <button class="tab is-active" role="tab" aria-selected="true" aria-controls="newReleasesPanel" data-tab="releases">New Releases</button>
         </div>
       </div>
-      <div id="musicNewsPanel">
+      <div id="musicNewsPanel" hidden>
         <div class="list" id="musicNewsList"></div>
       </div>
       <!-- Tidal New Release Mix, grouped into albums; pages every 10 seconds when there are more than fit -->
-      <div id="newReleasesPanel" hidden>
+      <div id="newReleasesPanel">
         <div class="release-grid" id="newReleasesList"></div>
         <div class="release-foot" id="newReleasesFoot"></div>
       </div>

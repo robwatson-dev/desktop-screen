@@ -25,6 +25,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
   - `/api/eurostar`: the Realtime Trains new API (data.rtt.io), using `RTT_TOKEN` as a Bearer token. Limited to 1,000 calls a day.
   - `/api/music-news`: Louder RSS (which includes Metal Hammer), plus Google News RSS for kerrang.com.
   - `/api/new-releases`: Rob's Tidal New Release Mix (openapi.tidal.com/v2), going mix → playlist → tracks → albums with cover art. It needs `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`, plus a one-time sign-in at `/tidal/login` (PKCE, scope `recommendations.read`). The redirect URI is the board page itself, `http://localhost:3000` with no trailing slash, which must match the Tidal app exactly or login gives error 11102 (override with `TIDAL_REDIRECT_URI`); the server spots Tidal's `?code=&state=` there, saves the token and redirects to `/#releases`. Sign-in errors show on the New Releases tab. The app must have the `recommendations.read` scope ticked (error 1002 = scope not allowed). The device-code sign-in isn't allowed for this app. The refresh token lives in `.cache/tidal-token.json`. Tracks and albums are read with an app-only (client credentials) token. Album links use `tidal://album/ID`, which opens the Tidal app installed on Rob's Mac.
+  - `/api/sonos/play-album?id=` (POST): plays a Tidal album on Sonos using the speakers' local UPnP/SOAP API on port 1400. This is unofficial: the official cloud Control API can't play arbitrary Tidal albums. It only works on the same network as the speakers. It finds them by SSDP (override with `SONOS_HOST`), sends commands to the group coordinator for `SONOS_ROOM` (default `Office`), clears the queue, adds `x-rincon-cpcontainer:1004206calbum%2f<ID>?sid=174&flags=8300&sn=<sn>`, then plays. The Tidal account `sn` (10 on Rob's system) is read from a Tidal favourite or queue item and cached in `.cache/sonos.json` (override with `SONOS_TIDAL_SN`).
 - **Front end** is ES modules in `js/`. `main.js` runs `refreshAll` every 60s. `sidebar.js` rotates the sidebar panels every 10s (`data-duration`).
   - `config.js` holds the stations, bus stops (each with `area` and `source`: tfl or bustimes), National Rail pairs, Eurostar, places and news feeds. Rob edits this file directly.
   - `tfl-stations.js` holds `initStationTabs`, which drives every `.tabs[role=tablist]`. The sidebar area bar (`data-switches-area`) toggles every `[data-area]` element (E7 = home, W1 = work, TN17). This file also holds `lineBadge()`.
@@ -34,9 +35,10 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
 ## Panels (what's been built)
 
 - **Flights Overhead**: styled as an amber split-flap departure board. Columns are Flight, From/To city, Airport (LHR blue, LCY green), Feet, Knots and Status. It filters to under 7,000 ft and at least 90 kt, uses the adsbdb route where it's known, and otherwise falls back to a position-based guess. It shows 6 rows and uses sample data if OpenSky fails.
-- **Music**: sits under the flights board, with News / New Releases tabs (`#releases` in the URL hash).
+- **Music**: sits under the flights board, with News / New Releases tabs. New Releases is the default view (`#news` in the URL hash opens News).
   - News shows 6 stories (Rob's setting) from Louder and Kerrang!.
   - New Releases shows Rob's Tidal New Release Mix as albums with artwork, 8 per page, paging every 10s.
+  - Clicking an album with E7 selected plays it on the Office Sonos, with the result shown in the footer. With W1 or TN17 selected, it opens the Tidal app.
 - **Transport**: one card with Train / Bus / Eurostar tabs.
   - Train:
     - E7 and W1 show TfL stations, split by direction.

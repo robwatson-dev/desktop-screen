@@ -7,6 +7,7 @@ const PAGE_MS = 10000;
 let albums = [];
 let page = 0;
 let pager = null;
+let sonosStatus = null; // { html, expires }: a short note in the footer after sending an album to Sonos
 
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -26,7 +27,7 @@ function renderAlbum(a) {
     ? `<img class="release-cover" src="${esc(a.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
     : `<div class="release-cover is-empty"></div>`;
   return `
-    <a class="release" href="${esc(a.link)}" title="Open in Tidal">
+    <a class="release" href="${esc(a.link)}" data-album-id="${esc(a.id)}">
       ${cover}
       <div class="release-text">
         <div class="release-title">${esc(a.title)}</div>
@@ -42,7 +43,9 @@ function renderPage() {
   setHtml("newReleasesList", albums.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map(renderAlbum).join(""));
   setHtml(
     "newReleasesFoot",
-    `<span>Your Tidal New Release Mix · ${albums.length} releases</span>` +
+    (sonosStatus && sonosStatus.expires > Date.now()
+      ? `<span class="release-sonos">${sonosStatus.html}</span>`
+      : `<span>Your Tidal New Release Mix · ${albums.length} releases</span>`) +
       (pages > 1 ? `<span>${page + 1} / ${pages}</span>` : "")
   );
 }
@@ -52,6 +55,33 @@ function showMessage(html) {
   setHtml("newReleasesList", `<div class="release-message">${html}</div>`);
   setHtml("newReleasesFoot", "");
 }
+
+// At home (E7 selected in the sidebar area bar) a click plays the album on Sonos; elsewhere it opens the Tidal app.
+const atHome = () => document.querySelector("[data-switches-area] .tab.is-active")?.dataset.tab === "home";
+
+function setSonosStatus(html, ms = 8000) {
+  sonosStatus = { html, expires: Date.now() + ms };
+  if (albums.length) renderPage();
+  setTimeout(() => albums.length && renderPage(), ms + 50);
+}
+
+document.getElementById("newReleasesList")?.addEventListener("click", async (event) => {
+  const link = event.target.closest(".release[data-album-id]");
+  if (!link || !atHome()) return;
+  event.preventDefault();
+  const album = albums.find((a) => a.id === link.dataset.albumId);
+  const name = esc(album?.title || "album");
+  setSonosStatus(`Sending ${name} to Sonos…`);
+  try {
+    const res = await fetch(`/api/sonos/play-album?id=${encodeURIComponent(link.dataset.albumId)}`, { method: "POST" });
+    if (res.status === 404) throw new Error("restart the server to enable Sonos");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `status ${res.status}`);
+    setSonosStatus(`▶ Playing ${name} on ${esc(data.room)}`);
+  } catch (err) {
+    setSonosStatus(`<span class="release-sonos-error">Sonos: ${esc(err.message)}</span>`, 12000);
+  }
+});
 
 export async function updateNewReleases() {
   try {
