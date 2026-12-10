@@ -1,5 +1,5 @@
 import { CONFIG } from "./config.js";
-import { setHtml } from "./dom.js";
+import { createSplitFlapBoard } from "./split-flap.js";
 
 // Anything above this is treated as flying overhead (not arriving/departing LHR or LCY).
 const MAX_ALTITUDE_FT = 7000;
@@ -88,28 +88,52 @@ function resolveAirport(flight, routes) {
   return null;
 }
 
-const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-
-// One line of the departure board. "place" is the far end of the route (city from adsbdb),
+// The board's columns, in characters. "place" is the far end of the route (city from adsbdb),
 // or the aircraft's registration country when the route is unknown.
-function formatFlightRow(cs, place, alt, spd, airport, dir) {
-  const arriving = dir === "in";
-  return `
-    <div class="fb-row">
-      <span class="fb-cell fb-flight">${esc(cs)}</span>
-      <span class="fb-cell fb-place">${esc(place).toUpperCase()}</span>
-      <span class="fb-cell fb-airport fb-${airport.toLowerCase()}">${esc(airport)}</span>
-      <span class="fb-cell fb-num">${esc(alt)}</span>
-      <span class="fb-cell fb-num">${esc(spd)}</span>
-      <span class="fb-cell fb-status ${arriving ? "is-arr" : "is-dep"}">${arriving ? "ARRIVING" : "DEPARTED"}</span>
-    </div>`;
+const FIELDS = [
+  { key: "flight", label: "Flight", width: 8 },
+  { key: "place", label: "From / To", width: 14 },
+  { key: "airport", label: "Apt", width: 3 },
+  { key: "alt", label: "Feet", width: 5, align: "right" },
+  { key: "spd", label: "Kts", width: 3, align: "right" },
+  { key: "status", label: "Status", width: 8 }
+];
+
+let board = null;
+let noteEl = null;
+
+// Built once: later updates only flip the tiles whose characters change.
+function getBoard() {
+  if (!board) {
+    const container = document.getElementById("flightsList");
+    board = createSplitFlapBoard(container, { rows: MAX_ROWS, fields: FIELDS });
+    noteEl = document.createElement("div");
+    noteEl.className = "fb-note";
+    container.append(noteEl);
+  }
+  return board;
 }
 
-const BOARD_HEAD = `
-  <div class="fb-row fb-head">
-    <span>Flight</span><span>From / To</span><span>Apt</span>
-    <span class="fb-num">Feet</span><span class="fb-num">Kts</span><span>Status</span>
-  </div>`;
+function showFlights(flights, note = "") {
+  getBoard().setRows(
+    flights.map((f) => ({
+      values: {
+        flight: f.cs,
+        place: f.place,
+        airport: f.airport,
+        alt: f.alt,
+        spd: f.spd,
+        status: f.dir === "in" ? "ARRIVING" : "DEPARTED"
+      },
+      classes: {
+        airport: `fb-${f.airport.toLowerCase()}`,
+        status: f.dir === "in" ? "is-arr" : "is-dep"
+      }
+    }))
+  );
+  noteEl.textContent = note;
+  noteEl.hidden = !note;
+}
 
 export async function updateFlights() {
   const { lamin, lamax, lomin, lomax } = CONFIG.flightBox;
@@ -148,29 +172,21 @@ export async function updateFlights() {
       .slice(0, MAX_ROWS);
 
     if (!flights.length) {
-      setHtml("flightsList", BOARD_HEAD + `<div class="fb-note">No LHR / LCY arrivals or departures in range right now</div>`);
+      showFlights([], "No LHR / LCY arrivals or departures in range right now");
       return;
     }
 
-    const html = flights
-      .map((f) =>
-        formatFlightRow(
-          f.callsign,
-          f.other || f.origin,
-          Math.round(f.altFt).toLocaleString(),
-          f.spdKt != null ? String(Math.round(f.spdKt)) : "—",
-          f.airport,
-          f.dir
-        )
-      )
-      .join("");
-
-    setHtml("flightsList", BOARD_HEAD + html);
+    showFlights(
+      flights.map((f) => ({
+        cs: f.callsign,
+        place: f.other || f.origin,
+        alt: Math.round(f.altFt).toLocaleString(),
+        spd: f.spdKt != null ? String(Math.round(f.spdKt)) : "-",
+        airport: f.airport,
+        dir: f.dir
+      }))
+    );
   } catch {
-    const fallbackHtml =
-      BOARD_HEAD +
-      SAMPLE_FLIGHTS.map((f) => formatFlightRow(f.cs, f.place, f.alt, f.spd, f.airport, f.dir)).join("") +
-      `<div class="fb-note">Sample data: OpenSky is rate-limiting or unreachable.</div>`;
-    setHtml("flightsList", fallbackHtml);
+    showFlights(SAMPLE_FLIGHTS, "Sample data: OpenSky is rate-limiting or unreachable.");
   }
 }

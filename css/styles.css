@@ -440,8 +440,9 @@ header h1 {
   color: var(--warn);
 }
 
-/* Flights Overhead: airport departure board. Black board, amber dot-matrix-style text,
-   each value on its own split-flap tile (the mid line is the flap hinge). */
+/* Flights Overhead: a working split-flap (Solari) board, built by js/split-flap.js. Each
+   character is its own tile with a hinge line; changed tiles flip through the drum. The tile
+   size comes from the board's width (container query units), so every row fits exactly. */
 .area-flights {
   background: #0b0b0c;
   border-color: #26262a;
@@ -463,63 +464,143 @@ header h1 {
 }
 
 .flight-board {
+  container-type: inline-size;
+  --sf-gap: 2px; /* between tiles in a field */
+  --sf-field-gap: 9px; /* between fields */
+  --sf-w: calc(
+    (100cqw - (var(--sf-fields) - 1) * var(--sf-field-gap) - (var(--sf-chars) - var(--sf-fields)) * var(--sf-gap))
+    / var(--sf-chars)
+  );
+  --sf-h: calc(var(--sf-w) * 1.55);
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  font-family: "SF Mono", Menlo, Consolas, monospace;
-  font-variant-numeric: tabular-nums;
-  text-transform: uppercase;
+  gap: 4px;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
-.fb-row {
-  display: grid;
-  grid-template-columns: 9ch minmax(0, 1fr) 5ch 8ch 5ch 10ch;
-  gap: 5px;
-  align-items: stretch;
+.sf-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.fb-head {
-  color: #8a8a8f;
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  padding: 0 2px 4px;
+.sf-row {
+  display: flex;
+  gap: var(--sf-field-gap);
+}
+
+.sf-head {
+  padding-bottom: 4px;
   border-bottom: 1px solid #222;
   margin-bottom: 2px;
 }
 
-.fb-head span { padding: 0 6px; }
-
-.fb-cell {
-  position: relative;
-  padding: 7px 6px;
-  border-radius: 3px;
-  background: linear-gradient(#1c1c1f 0 49%, #0e0e10 49% 51%, #17171a 51% 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 -1px 0 rgba(0, 0, 0, 0.6);
-  color: #ffc21a;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-shadow: 0 0 6px rgba(255, 176, 0, 0.35);
+.sf-head span {
+  width: calc(var(--sf-w) * var(--w) + var(--sf-gap) * (var(--w) - 1));
+  color: #8a8a8f;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: clip;
 }
 
-.fb-num { text-align: right; }
+.sf-head .is-right { text-align: right; }
 
-.fb-flight { color: #fff3c4; }
+.sf-field {
+  display: grid;
+  grid-template-columns: repeat(var(--w), var(--sf-w));
+  gap: var(--sf-gap);
+  color: #ffc21a;
+  text-shadow: 0 0 6px rgba(255, 176, 0, 0.35);
+}
 
-/* Airport code keeps the old colour key: LHR blue, LCY green */
-.fb-airport.fb-lhr { color: #60a5fa; text-shadow: 0 0 6px rgba(96, 165, 250, 0.35); }
-.fb-airport.fb-lcy { color: #4ade80; text-shadow: 0 0 6px rgba(74, 222, 128, 0.35); }
+/* Letter colours carried over from the previous board */
+.sf-field.sf-flight { color: #fff3c4; }
+.sf-field.fb-lhr { color: #60a5fa; text-shadow: 0 0 6px rgba(96, 165, 250, 0.35); }
+.sf-field.fb-lcy { color: #4ade80; text-shadow: 0 0 6px rgba(74, 222, 128, 0.35); }
+.sf-field.is-arr { color: #4ade80; text-shadow: 0 0 6px rgba(74, 222, 128, 0.4); }
+.sf-field.is-dep { color: #ffb000; }
 
-.fb-status.is-arr { color: #4ade80; text-shadow: 0 0 6px rgba(74, 222, 128, 0.4); }
-.fb-status.is-dep { color: #ffb000; }
+.flap {
+  position: relative;
+  width: var(--sf-w);
+  height: var(--sf-h);
+  perspective: calc(var(--sf-h) * 5);
+  border-radius: 2px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.7);
+  font-size: calc(var(--sf-h) * 0.7);
+  font-weight: 700;
+  text-align: center;
+}
+
+.flap-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+
+.flap-top {
+  top: 0;
+  border-radius: 2px 2px 0 0;
+  transform-origin: bottom;
+  background: linear-gradient(#232327, #1a1a1d);
+}
+
+.flap-bottom {
+  bottom: 0;
+  border-radius: 0 0 2px 2px;
+  transform-origin: top;
+  background: linear-gradient(#161618, #1e1e21);
+}
+
+/* Each half holds the whole character, clipped to its own half */
+.flap-half > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--sf-h);
+  line-height: var(--sf-h);
+}
+
+.flap-top > span { top: 0; }
+.flap-bottom > span { bottom: 0; }
+
+/* The hinge */
+.flap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 0.5px);
+  height: 1px;
+  background: #050506;
+  z-index: 3;
+}
+
+.flap-leaf-top,
+.flap-leaf-bottom {
+  visibility: hidden;
+  z-index: 2;
+}
+
+.flap-leaf-bottom { transform: rotateX(90deg); }
+
+.flap.is-flipping .flap-leaf-top,
+.flap.is-flipping .flap-leaf-bottom {
+  visibility: visible;
+}
 
 .fb-note {
   color: #8a6a1f;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
   font-size: 0.8rem;
   letter-spacing: 0.06em;
-  padding: 6px 2px 0;
+  text-transform: uppercase;
+  padding: 4px 2px 0;
 }
 
 /* Flights: LHR = blue, LCY = green; inbound (arrivals) = lighter shade */

@@ -34,7 +34,8 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
 
 ## Panels (what's been built)
 
-- **Flights Overhead**: styled as an amber split-flap departure board. Columns are Flight, From/To city, Airport (LHR blue, LCY green), Feet, Knots and Status. It filters to under 7,000 ft and at least 90 kt, uses the adsbdb route where it's known, and otherwise falls back to a position-based guess. It shows 6 rows and uses sample data if OpenSky fails.
+- **Flights Overhead**: a working split-flap (Solari) board built by `js/split-flap.js`: a fixed grid of character tiles (8 rows), each flipping through the character drum to its new letter when a value changes. Letter colours are amber, with LHR blue, LCY green and Arriving green. Columns are Flight, From/To city, Airport, Feet, Knots and Status. It filters to under 7,000 ft and at least 90 kt, uses the adsbdb route where it's known, and otherwise falls back to a position-based guess. It uses sample data if OpenSky fails.
+  - Headless screenshots with `--virtual-time-budget` catch the tiles stuck mid-flip, because the animations run in real time. To see the settled board, screenshot after a real wait (e.g. over the DevTools protocol).
 - **Music**: sits under the flights board, with News / New Releases tabs. New Releases is the default view (`#news` in the URL hash opens News).
   - News shows 6 stories (Rob's setting) from Louder and Kerrang!.
   - New Releases shows Rob's Tidal New Release Mix as albums with artwork, 8 per page, paging every 10s.
