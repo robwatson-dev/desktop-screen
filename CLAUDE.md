@@ -1,0 +1,73 @@
+# desktop-screen
+
+Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, live transport, music news, a rotating sidebar (time and weather, Premier League, fixtures) and a news ticker.
+
+## Run
+
+- `npm start` runs `node --env-file-if-exists=.env server.js`. It needs Node 24 and has no dependencies. Rob's own instance runs on port 3000.
+- For testing, use a different port so Rob's server isn't touched: `PORT=3999 node --env-file-if-exists=.env server.js`.
+- Check the UI with a headless Chrome screenshot, then read the PNG:
+  ```
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu \
+    --window-size=1920,1080 --virtual-time-budget=12000 --screenshot=<scratchpad>/shot.png "http://localhost:3999/#hash"
+  ```
+- A URL hash selects tabs, e.g. `#tn17,bus`.
+- Changes to server.js only take effect after the server restarts. Remind Rob to restart port 3000. A "Not found" JSON error usually means Rob's server is stale.
+
+## Architecture
+
+- **server.js** is a plain `http` server (an ES module). It serves static files and `/api/*` proxies, each with an in-memory cache. API keys stay on the server.
+  - `/api/news`: BBC RSS. "Breaking" is based on each story's *first* published time, which is persisted in `.cache/news-first-published.json`.
+  - `/api/flights`: OpenSky state vectors. `/api/routes`: adsbdb callsign lookup, returning origin and destination IATA codes plus city.
+  - `/api/premier-league` and `/api/fixtures`: ESPN's unofficial soccer feeds. Fixtures covers the PL, Champions League, Europa League, Conference League, FA Cup and League Cup, with live scores.
+  - `/api/national-rail`: Rail Data Marketplace Live Departure Board. Needs `RDM_API_KEY`.
+  - `/api/bus-departures?stop=`: scrapes the bustimes.org departures HTML. Used for the TN17 stop that TfL doesn't cover.
+  - `/api/eurostar`: the Realtime Trains new API (data.rtt.io), using `RTT_TOKEN` as a Bearer token. Limited to 1,000 calls a day.
+  - `/api/music-news`: Louder RSS (which includes Metal Hammer), plus Google News RSS for kerrang.com.
+- **Front end** is ES modules in `js/`. `main.js` runs `refreshAll` every 60s. `sidebar.js` rotates the sidebar panels every 10s (`data-duration`).
+  - `config.js` holds the stations, bus stops (each with `area` and `source`: tfl or bustimes), National Rail pairs, Eurostar, places and news feeds. Rob edits this file directly.
+  - `tfl-stations.js` holds `initStationTabs`, which drives every `.tabs[role=tablist]`. The sidebar area bar (`data-switches-area`) toggles every `[data-area]` element (E7 = home, W1 = work, TN17). This file also holds `lineBadge()`.
+  - `dom.js` has the delay helpers: `DELAY_THRESHOLD_MIN = 2`, `delayTag`, `minutesLate`, `minutesUntil`.
+- **Layout** lives in `css/styles.css`. The grid has flights and news on the left and the transport card on the right, with a fixed sidebar on the right. Spacing comes from `--panel-gap` (28px) and `--ticker-height`.
+
+## Panels (what's been built)
+
+- **Flights Overhead**: styled as an amber split-flap departure board. Columns are Flight, From/To city, Airport (LHR blue, LCY green), Feet, Knots and Status. It filters to under 7,000 ft and at least 90 kt, uses the adsbdb route where it's known, and otherwise falls back to a position-based guess. It shows 6 rows and uses sample data if OpenSky fails.
+- **Music News**: sits under the flights board and shows 6 stories (Rob's setting) from Louder and Kerrang!.
+- **Transport**: one card with Train / Bus / Eurostar tabs.
+  - Train:
+    - E7 and W1 show TfL stations, split by direction.
+    - TN17 shows two halves: Staplehurst → London Bridge and London Bridge → Staplehurst, both from National Rail.
+  - Bus:
+    - E7 uses TfL stops.
+    - W1 is intentionally blank.
+    - TN17 shows the route 5 towards Maidstone from Cranbrook, opp Congregational Church (stop 2400A023550A, via bustimes).
+  - Eurostar: St Pancras (STP) arrivals and departures for operator ES.
+  - Delayed or cancelled trains and buses are highlighted.
+  - TfL line badges are split pills. "Good service" is hidden, and delays and severe disruption are highlighted.
+- **Sidebar**: area tabs (E7 / W1 / TN17) sit above the rotating panels.
+  - Time and weather (Open-Meteo) is the default panel.
+  - The Premier League table is second.
+  - Fixtures is third: Liverpool's next 3 games, then that day's games in the competitions listed above, then the next day's if any. Rows that don't fit are trimmed to "+N more".
+- **Ticker**: BBC News and Sport, with breaking-news highlighting.
+
+## Decisions and things tried
+
+- Removed, at Rob's request: airport arrivals/departures boards (FlightAware and scraping airport sites), and the gig announcements panel.
+  - Ticketmaster won't give personal keys.
+  - Skiddle lacks major shows.
+  - Matching gigs in news articles gave false positives.
+- Kerrang!, the Realtime Trains website, Gatwick and LCY are behind bot protection. Do not try to get around it. Use RSS or official APIs instead.
+- The Metal Hammer tag feed is stale. Louder already covers it.
+- The old Realtime Trains API was retired, so use data.rtt.io.
+
+## Pending
+
+- `RDM_API_KEY` and `RTT_TOKEN` aren't set yet. TN17 trains and Eurostar haven't been tested with live data. Once the keys are in, check that STP and operator ES return Paris and Brussels services.
+
+## Working rules
+
+- Never print or share `.env` contents. To check whether a key exists, use `grep -qE '^KEY=.+' .env`. Never commit `.env` or `.cache/`.
+- Commit or push only when Rob asks, usually with "commit and push it". Before staging, check `git status` and `git diff`. Rob edits files too, so ask before including Rob's changes.
+- Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Verify UI changes with a screenshot before reporting them as done.
