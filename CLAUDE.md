@@ -71,7 +71,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
 
 ## Pending
 
-- Tidal works live (10 Dec 2026): `recommendations.read` alone is enough for the mix, and the code exchange sends the client secret and scope like Tidal's SDK. Still unconfirmed: whether `tidal://album/ID` opens the exact album in the app.
+- Tidal works live (10 Dec 2026): `recommendations.read` alone is enough for the mix, and the code exchange sends the client secret and scope like Tidal's SDK. `tidal://album/ID` links open the exact album in the Tidal app (confirmed).
 - `RDM_API_KEY` and `RTT_TOKEN` aren't set yet. TN17 trains and Eurostar haven't been tested with live data. Once the keys are in, check that STP and operator ES return Paris and Brussels services.
 
 ## Working rules
