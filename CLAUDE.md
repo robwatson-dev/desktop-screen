@@ -17,7 +17,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
 ## Architecture
 
 - **server.js** is a plain `http` server (an ES module). It serves static files and `/api/*` proxies, each with an in-memory cache. API keys stay on the server.
-  - `/api/news`: BBC RSS. "Breaking" is based on each story's *first* published time, which is persisted in `.cache/news-first-published.json`.
+  - `/api/news`: RSS from the Guardian, Independent and BBC (news and sport, 2 stories each). Send `User-Agent: Wallboard/1.0`: the Guardian returns 403 to any UA starting `Mozilla/5.0`. "Breaking" is based on each story's *first* published time, which is persisted in `.cache/news-first-published.json`.
   - `/api/flights`: OpenSky state vectors. `/api/routes`: adsbdb callsign lookup, returning origin and destination IATA codes plus city.
   - `/api/premier-league` and `/api/fixtures`: ESPN's unofficial soccer feeds. Fixtures covers the PL, Champions League, Europa League, Conference League, FA Cup and League Cup, with live scores.
   - `/api/national-rail`: Rail Data Marketplace Live Departure Board. Needs `RDM_API_KEY`.
@@ -54,7 +54,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
   - Time and weather (Open-Meteo) is the default panel.
   - The Premier League table is second.
   - Fixtures is third: Liverpool's next 3 games, then that day's games in the competitions listed above, then the next day's if any. Rows that don't fit are trimmed to "+N more".
-- **Ticker**: BBC News and Sport, with breaking-news highlighting.
+- **Ticker**: Guardian, Independent and BBC News and Sport, with breaking-news highlighting.
 
 ## Decisions and things tried
 

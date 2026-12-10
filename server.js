@@ -29,6 +29,16 @@ const RSS_FEEDS = [
     fallbackUrl: "https://www.theguardian.com/sport"
   },
   {
+    source: "Independent News",
+    url: "https://www.independent.co.uk/news/uk/rss",
+    fallbackUrl: "https://www.independent.co.uk/news/uk"
+  },
+  {
+    source: "Independent Sport",
+    url: "https://www.independent.co.uk/sport/rss",
+    fallbackUrl: "https://www.independent.co.uk/sport"
+  },
+  {
     source: "BBC News",
     url: "https://feeds.bbci.co.uk/news/rss.xml",
     fallbackUrl: "https://www.bbc.co.uk/news"
@@ -53,7 +63,7 @@ function decodeXmlEntities(str = "") {
 
 // RSS has no breaking flag, so a story is "breaking" only if it was FIRST published in the last hour.
 // The feed's pubDate can't be used for that: BBC moves it to the latest update. So the first time the
-// server sees a story it reads "datePublished" from the article page (BBC and Guardian both publish it),
+// server sees a story it reads "datePublished" from the article page (BBC, Guardian and Independent all publish it),
 // then remembers it, keyed on the guid without BBC's revision suffix (…/articles/abc#3), and saves that
 // to disk so a restart doesn't refetch. If the page can't be read, the earliest pubDate seen is used.
 const BREAKING_WINDOW_MS = 60 * 60 * 1000;
@@ -99,7 +109,8 @@ const articleLookups = new Set(); // story keys whose page has been tried this r
 
 async function articleDatePublished(link) {
   const response = await fetch(link, {
-    headers: { "User-Agent": "Mozilla/5.0 Wallboard/1.0" },
+    // The Guardian refuses clients that claim to be a browser ("Mozilla/5.0…"), so use an honest name.
+    headers: { "User-Agent": "Wallboard/1.0" },
     signal: AbortSignal.timeout(5000)
   });
   if (!response.ok) return null;
@@ -158,7 +169,7 @@ async function handleNewsApi(res) {
     RSS_FEEDS.map(async (feed) => {
       try {
         const response = await fetch(feed.url, {
-          headers: { "User-Agent": "Mozilla/5.0 Wallboard/1.0" }
+          headers: { "User-Agent": "Wallboard/1.0" }
         });
         if (!response.ok) return [];
         const xml = await response.text();

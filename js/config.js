@@ -104,6 +104,16 @@ const DEFAULT_CONFIG = {
       fallbackUrl: "https://www.theguardian.com/sport"
     },
     {
+      source: "Independent News",
+      url: "https://www.independent.co.uk/news/uk/rss",
+      fallbackUrl: "https://www.independent.co.uk/news/uk"
+    },
+    {
+      source: "Independent Sport",
+      url: "https://www.independent.co.uk/sport/rss",
+      fallbackUrl: "https://www.independent.co.uk/sport"
+    },
+    {
       source: "BBC News",
       url: "https://feeds.bbci.co.uk/news/rss.xml",
       fallbackUrl: "https://www.bbc.co.uk/news"
