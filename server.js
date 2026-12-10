@@ -405,6 +405,7 @@ const stripHtml = (str = "") => decodeXmlEntities(String(str).replace(/<[^>]*>/g
 
 function parseDepartureBoard(data) {
   const services = (data?.trainServices || []).map((svc) => ({
+    id: svc.serviceID || null, // lets the board merge one train seen at several London stations
     std: svc.std || null, // scheduled, "HH:MM"
     etd: svc.etd || null, // "On time", "Delayed", "Cancelled" or an expected "HH:MM"
     platform: svc.platform || null,

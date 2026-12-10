@@ -25,7 +25,12 @@ function renderTime(svc, delay) {
 }
 
 // "London Charing Cross" -> "Charing Cross": saves room now the boards are half width.
-const shortName = (name = "") => name.replace(/^London /, "");
+// London Bridge keeps its name, as "Bridge" alone would make no sense.
+const shortName = (name = "") => (/^London Bridge/.test(name) ? name : name.replace(/^London /, ""));
+
+// A serviceID is the train's number plus the station's code ("11542808CHRX____",
+// "11542808LNDNBDE_"), so the number alone identifies the same train at each London station.
+const trainKey = (id) => (id ? id.replace(/[A-Z_]+$/, "") : null);
 
 function renderStation(st, data) {
   const rows = data.services.length
@@ -37,7 +42,7 @@ function renderStation(st, data) {
             return `
             <div class="dep-item${svc.cancelled ? " is-cancelled" : ""}${delay ? " is-delayed" : ""}">
               <span class="dep-dot" style="background:${SOUTHEASTERN};"></span>
-              <span class="dep-dest">${shortName(svc.destination)}${svc.platform ? ` <span class="muted">· Plat ${svc.platform}</span>` : ""}</span>
+              <span class="dep-dest">${svc.from ? `${shortName(svc.from)} <span class="muted">→ ${shortName(svc.destination)}</span>` : shortName(svc.destination)}${svc.platform ? ` <span class="muted">· Plat ${svc.platform}</span>` : ""}</span>
               <span class="dep-time">${renderTime(svc, delay)}</span>
             </div>`;
           }
@@ -63,22 +68,57 @@ function renderStation(st, data) {
     </div>`;
 }
 
+async function fetchBoard(crs, st) {
+  const query = new URLSearchParams({ crs, rows: String(st.limit || 8) });
+  if (st.filterCrs) {
+    query.set("filterCrs", st.filterCrs);
+    query.set("filterType", st.filterType || "to");
+  }
+  const res = await fetch(`/api/national-rail?${query}`);
+  if (res.status === 404) throw new Error("restart the server to load /api/national-rail");
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `status ${res.status}`);
+  return data;
+}
+
+// Minutes past midnight of the expected (or scheduled) time, for sorting merged boards.
+function sortKey(svc) {
+  const time = /^\d{2}:\d{2}$/.test(svc.etd || "") ? svc.etd : svc.std || "99:99";
+  const [h, m] = time.split(":").map(Number);
+  const now = new Date();
+  const mins = h * 60 + m;
+  // A train after midnight sorts after one just before it.
+  return mins < now.getHours() * 60 + now.getMinutes() - 360 ? mins + 1440 : mins;
+}
+
+// Several stations (e.g. London (All)) merged into one board. A train that calls at more than
+// one of them is kept once, at the first station in the list, so list them in calling order.
+async function fetchMergedBoard(st) {
+  const boards = await Promise.all(st.crs.map((crs) => fetchBoard(crs, st).catch((err) => ({ err }))));
+  const ok = boards.filter((b) => !b.err);
+  if (!ok.length) throw boards[0].err;
+  const seen = new Set();
+  const services = [];
+  ok.forEach((board) => {
+    board.services.forEach((svc) => {
+      const key = trainKey(svc.id);
+      if (key && seen.has(key)) return;
+      if (key) seen.add(key);
+      services.push({ ...svc, from: board.station || "" });
+    });
+  });
+  services.sort((a, b) => sortKey(a) - sortKey(b));
+  return { services, messages: [...new Set(ok.flatMap((b) => b.messages || []))] };
+}
+
 export async function updateNationalRail() {
   const stations = CONFIG.nationalRailStations;
   if (!stations.length) return;
 
   const cards = await Promise.all(
     stations.map(async (st) => {
-      const query = new URLSearchParams({ crs: st.crs, rows: String(st.limit || 8) });
-      if (st.filterCrs) {
-        query.set("filterCrs", st.filterCrs);
-        query.set("filterType", st.filterType || "to");
-      }
       try {
-        const res = await fetch(`/api/national-rail?${query}`);
-        if (res.status === 404) throw new Error("restart the server to load /api/national-rail");
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || `status ${res.status}`);
+        const data = Array.isArray(st.crs) ? await fetchMergedBoard(st) : await fetchBoard(st.crs, st);
         return renderStation(st, data);
       } catch (err) {
         return `<div class="station-card"><strong>${st.name}</strong>${renderMutedRow(err.message)}</div>`;

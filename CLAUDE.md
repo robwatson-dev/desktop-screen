@@ -42,7 +42,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
 - **Transport**: one card with Train / Bus / Eurostar tabs.
   - Train:
     - E7 and W1 show TfL stations, split by direction.
-    - TN17 shows two halves: Staplehurst → London Bridge and London Bridge → Staplehurst, both from National Rail.
+    - TN17 shows two halves from National Rail: Staplehurst to London (All), which is the SPU board filtered to trains calling at London Bridge, and London (All) to Staplehurst. The second one merges the Charing Cross and Cannon Street boards (London Bridge and Waterloo East are left out at Rob's request, so trains show their terminus departure time). Each train appears once, at the first of those stations it still leaves from, matched on the number part of its serviceID (e.g. `11542808` in `11542808CHRX____`).
   - Bus:
     - E7 uses TfL stops.
     - W1 is intentionally blank.
@@ -74,7 +74,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
 ## Pending
 
 - Tidal works live (10 Dec 2026): `recommendations.read` alone is enough for the mix, and the code exchange sends the client secret and scope like Tidal's SDK. `tidal://album/ID` links open the exact album in the Tidal app (confirmed).
-- `RDM_API_KEY` and `RTT_TOKEN` aren't set yet. TN17 trains and Eurostar haven't been tested with live data. Once the keys are in, check that STP and operator ES return Paris and Brussels services.
+- TN17 trains work with live data (10 Dec 2026). `RTT_TOKEN` isn't set yet, so Eurostar hasn't been tested with live data. Once the token is in, check that STP and operator ES return Paris and Brussels services.
 
 ## Working rules
 

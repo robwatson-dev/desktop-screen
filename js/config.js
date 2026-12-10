@@ -64,15 +64,16 @@ const DEFAULT_CONFIG = {
     { name: "Tottenham Court Rd", tab: "work", naptanIds: ["940GZZLUTCR", "910GTOTCTRD"], modes: ["central", "northern", "elizabeth"] },
     { name: "Oxford Circus", tab: "work", naptanIds: ["940GZZLUOXC"], modes: ["bakerloo", "central", "victoria"] }
   ],
-  // National Rail stations (shown on the TN17 tab). crs is the station's 3-letter code;
-  // filterCrs/filterType keep only trains going "to" (or coming "from") that station.
-  // Every London-bound train from Staplehurst calls at London Bridge (LBG), and every
-  // Staplehurst train from Charing Cross or Cannon Street calls there on the way out.
-  // Needs RDM_API_KEY in .env on the server.
-  // Shown side by side on the TN17 tab: Staplehurst up to London, London Bridge back down.
+  // National Rail boards (shown side by side on the TN17 tab). crs is a station's 3-letter code,
+  // or a list of codes merged into one board; filterCrs/filterType keep only trains going "to"
+  // (or coming "from") that station. Needs RDM_API_KEY in .env on the server.
+  // Every London-bound train from Staplehurst calls at London Bridge (LBG), whichever terminus it
+  // ends at, so that one filter covers all of London. Coming back, the London (All) board merges
+  // Charing Cross and Cannon Street (London Bridge and Waterloo East left out on purpose),
+  // showing each train once at the first of those stations it still has to leave from.
   nationalRailStations: [
-    { name: "Staplehurst", tab: "tn17", crs: "SPU", filterCrs: "LBG", filterType: "to", heading: "To London", limit: 8 },
-    { name: "London Bridge", tab: "tn17", crs: "LBG", filterCrs: "SPU", filterType: "to", heading: "To Staplehurst", limit: 8 }
+    { name: "Staplehurst to London (All)", tab: "tn17", crs: "SPU", filterCrs: "LBG", filterType: "to", heading: "Departures", limit: 8 },
+    { name: "London (All) to Staplehurst", tab: "tn17", crs: ["CHX", "CST"], filterCrs: "SPU", filterType: "to", heading: "Departures", limit: 8 }
   ],
   // Eurostar tab: trains of this operator calling at this station (Realtime Trains, needs RTT_TOKEN).
   eurostar: { name: "St Pancras International", code: "STP", operator: "ES" },
