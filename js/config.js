@@ -19,7 +19,9 @@ export const LINE_STYLES = {
   weaver: { name: "Weaver", bg: "#823a62", fg: "#ffffff" },
   windrush: { name: "Windrush", bg: "#ed1b00", fg: "#ffffff" },
   tram: { name: "Tram", bg: "#5fb526", fg: "#0b0f17" },
-  "london-cable-car": { name: "Cable Car", bg: "#dc241f", fg: "#ffffff" }
+  "london-cable-car": { name: "Cable Car", bg: "#dc241f", fg: "#ffffff" },
+  rb1: { name: "RB1", bg: "#00a0e2", fg: "#ffffff" },
+  rb6: { name: "RB6", bg: "#e0457b", fg: "#ffffff" }
 };
 
 const DEFAULT_CONFIG = {
@@ -63,6 +65,9 @@ const DEFAULT_CONFIG = {
   // with every line split into its two directions.
   // limit: trains shown per line per direction (default 3).
   // terminatingBound: direction trains that terminate here leave in (Jubilee/Mildmay at Stratford).
+  // clippers: shown on the Transport card's Clippers tab instead of as a Train tab, as one card with
+  // every route together, split Eastbound | Westbound, under `label`. TfL's inbound boats head west
+  // and outbound east. bounds: the directions shown, for a pier at the end of the line.
   stations: [
     { name: "Forest Gate", tab: "home", naptanIds: ["910GFRSTGT"], modes: ["elizabeth"] },
     {
@@ -75,7 +80,11 @@ const DEFAULT_CONFIG = {
     { name: "Upton Park", tab: "home", naptanIds: ["940GZZLUUPK"], modes: ["district", "hammersmith-city"] },
     { name: "Woodgrange Park", tab: "home", naptanIds: ["910GWDGRNPK"], modes: ["suffragette"], limit: 2 },
     { name: "Tottenham Court Rd", tab: "work", naptanIds: ["940GZZLUTCR", "910GTOTCTRD"], modes: ["central", "northern", "elizabeth"] },
-    { name: "Oxford Circus", tab: "work", naptanIds: ["940GZZLUOXC"], modes: ["bakerloo", "central", "victoria"] }
+    { name: "Oxford Circus", tab: "work", naptanIds: ["940GZZLUOXC"], modes: ["bakerloo", "central", "victoria"] },
+    // Uber Boat by Thames Clippers, live from TfL's river-bus feed. Barking Riverside is the end of
+    // RB1, so boats only leave westbound.
+    { name: "Clippers", label: "Barking Riverside Pier", tab: "home", naptanIds: ["930GBRVS"], modes: ["rb1"], clippers: true, bounds: ["Westbound"], limit: 5 },
+    { name: "Clippers", label: "Embankment Pier", tab: "work", naptanIds: ["930GEMB"], modes: ["rb1", "rb6"], clippers: true, limit: 5 }
   ],
   // National Rail boards (shown side by side on the TN17 tab). crs is a station's 3-letter code,
   // or a list of codes merged into one board; filterCrs/filterType keep only trains going "to"

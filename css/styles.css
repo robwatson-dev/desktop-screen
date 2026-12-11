@@ -906,6 +906,12 @@ header h1 {
   white-space: nowrap;
 }
 
+.station-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
 /* Station tabs above the tube boards (one per station in E7 and W1) */
 .station-tabs {
   align-self: flex-start;
@@ -995,6 +1001,10 @@ header h1 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.work-dirs.is-single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .work-dirs .dir-col {

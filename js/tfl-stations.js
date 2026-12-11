@@ -10,10 +10,11 @@ function getLineStyle(lineId) {
   };
 }
 
-// Every TfL rail line (tube, DLR, Elizabeth line, Overground, Tram, Cable Car) with its status.
+// Every TfL rail line (tube, DLR, Elizabeth line, Overground, Tram, Cable Car), plus river boats
+// for the Clippers badges, with its status.
 async function fetchLineStatuses() {
   const res = await fetch(
-    `https://api.tfl.gov.uk/Line/Mode/tube,dlr,elizabeth-line,overground,tram,cable-car/Status${tflAuthQuery()}`
+    `https://api.tfl.gov.uk/Line/Mode/tube,dlr,elizabeth-line,overground,tram,cable-car,river-bus/Status${tflAuthQuery()}`
   );
   if (!res.ok) throw new Error(`Status HTTP ${res.status}`);
   return res.json();
@@ -107,6 +108,9 @@ function directionOf(arrival, station) {
   const fromPlatform = /^(North|South|East|West)bound/i.exec(arrival.platformName || "");
   if (fromPlatform) return `${fromPlatform[1][0].toUpperCase()}${fromPlatform[1].slice(1).toLowerCase()}bound`;
 
+  // River boats: TfL's inbound boats head west (Battersea, Putney), outbound east (Greenwich, Barking).
+  if (arrival.modeName === "river-bus") return arrival.direction === "inbound" ? "Westbound" : "Eastbound";
+
   const dest = arrival.destinationName || "";
   if (station.terminatingBound && terminatesHere(arrival, station)) return station.terminatingBound;
   const eastRe = EAST_DESTINATIONS[arrival.lineId];
@@ -120,6 +124,8 @@ function cleanDestination(arrival, station) {
   if (station.terminatingBound && terminatesHere(arrival, station)) {
     return `${getLineStyle(arrival.lineId).name} line`;
   }
+  // Every boat stop is a pier, so "Putney Pier" reads as "Putney".
+  if (arrival.modeName === "river-bus") return dest.replace(/\s+Pier$/i, "");
   return baseName(dest);
 }
 
@@ -148,6 +154,7 @@ const DIRECTION_PAIRS = [
 ];
 
 function renderStation(st, arrivals, statusByLine) {
+  if (st.clippers) return renderCombined(st, arrivals, statusByLine);
   const lines = st.modes.map((lineId) => {
     const lineArrivals = arrivals.filter((a) => a.lineId === lineId);
     const bounds = lineArrivals.map((a) => directionOf(a, st));
@@ -172,6 +179,28 @@ function renderStation(st, arrivals, statusByLine) {
   });
 
   return lines.join("");
+}
+
+// Every route together in one card, split Eastbound | Westbound (the Clippers pier).
+function renderCombined(st, arrivals, statusByLine) {
+  const bounds = st.bounds || ["Eastbound", "Westbound"];
+  const cols = bounds
+    .map(
+      (bound) => `
+        <div class="dir-col">
+          <div class="dir-heading">${bound}</div>
+          ${renderDepartureList(arrivals.filter((a) => directionOf(a, st) === bound), st, st.limit || 3)}
+        </div>`
+    )
+    .join("");
+  return `
+    <div class="station-card">
+      <div class="station-top">
+        <strong>${st.label || st.name}</strong>
+        <div class="station-badges">${st.modes.map((id) => lineBadge(id, statusByLine)).join("")}</div>
+      </div>
+      <div class="station-deps work-dirs${bounds.length === 1 ? " is-single" : ""}">${cols}</div>
+    </div>`;
 }
 
 // The Line Status tab: every TfL line. Disrupted lines come first, full width with the reason
@@ -201,7 +230,8 @@ function lineStatusRow(line, cls) {
 }
 
 function renderLineStatus(lines) {
-  const rows = [...lines]
+  const rows = lines
+    .filter((line) => MODE_ORDER.includes(line.modeName)) // river boats only appear on the Clippers tab
     .sort((a, b) => MODE_ORDER.indexOf(a.modeName) - MODE_ORDER.indexOf(b.modeName))
     .map((line) => ({ line, cls: statusClass(worstStatus(line.lineStatuses)) }));
   const disrupted = rows
@@ -265,8 +295,11 @@ export async function updateStations() {
       }))
     );
 
+    const clippers = (area) => rendered.filter((r) => r.st.clippers && r.area === area).map((r) => r.html).join("");
+    setHtml("clippersHome", clippers("home"));
+    setHtml("clippersWork", clippers("work"));
     Object.entries(AREA_PANELS).forEach(([area, id]) => {
-      const stations = rendered.filter((r) => r.area === area);
+      const stations = rendered.filter((r) => r.area === area && !r.st.clippers);
       setHtml(id, renderStationTabs(area, [...stations, { st: { name: LINE_STATUS_TAB }, html: statusPanel }]));
     });
   } catch (err) {
@@ -291,7 +324,10 @@ export function initStationTabs() {
       });
       // The area bar (E7 / W1 / TN17) also switches every other panel tagged with an area, e.g. buses.
       if (bar.hasAttribute("data-switches-area")) {
-        document.querySelectorAll("[data-area]").forEach((el) => (el.hidden = el.dataset.area !== name));
+        // data-area can list several areas, e.g. "home work" for the Clippers tab.
+        document.querySelectorAll("[data-area]").forEach((el) => (el.hidden = !el.dataset.area.split(" ").includes(name)));
+        // A mode tab that doesn't exist in this area (Clippers on TN17) falls back to that bar's first tab.
+        document.querySelectorAll(".tabs .tab.is-active[hidden]").forEach((t) => t.closest(".tabs").querySelector(".tab:not([hidden])").click());
       }
     };
     tabs.forEach((t) => t.addEventListener("click", () => select(t.dataset.tab)));
