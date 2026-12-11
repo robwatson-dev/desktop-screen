@@ -1,6 +1,6 @@
 # desktop-screen
 
-Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, live transport, music news, a rotating sidebar (time and weather, Premier League, fixtures) and a news ticker.
+Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, new releases, live transport and a rotating sidebar (time and weather, Premier League, fixtures, news, music news and sports headlines).
 
 ## Run
 
@@ -17,28 +17,26 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
 ## Architecture
 
 - **server.js** is a plain `http` server (an ES module). It serves static files and `/api/*` proxies, each with an in-memory cache. API keys stay on the server.
-  - `/api/news`: RSS from the Guardian, Independent and BBC (news and sport, 2 stories each). Send `User-Agent: Wallboard/1.0`: the Guardian returns 403 to any UA starting `Mozilla/5.0`. "Breaking" is based on each story's *first* published time, which is persisted in `.cache/news-first-published.json`.
+  - `/api/news`: RSS from the Guardian, Independent and BBC (news and sport, 5 stories each, each tagged `kind: news|sport`, with a photo from `media:thumbnail`/`media:content` where there is one). Send `User-Agent: Wallboard/1.0`: the Guardian returns 403 to any UA starting `Mozilla/5.0`. "Breaking" is based on each story's *first* published time, which is persisted in `.cache/news-first-published.json`.
   - `/api/flights`: OpenSky state vectors. `/api/routes`: adsbdb callsign lookup, returning origin and destination IATA codes plus city.
   - `/api/premier-league` and `/api/fixtures`: ESPN's unofficial soccer feeds. Fixtures covers the PL, Champions League, Europa League, Conference League, FA Cup and League Cup, with live scores.
   - `/api/national-rail`: Rail Data Marketplace Live Departure Board. Needs `RDM_API_KEY`.
   - `/api/bus-departures?stop=`: scrapes the bustimes.org departures HTML. Used for the TN17 stop that TfL doesn't cover.
   - `/api/eurostar`: the Realtime Trains new API (data.rtt.io), using `RTT_TOKEN` as a Bearer token. Limited to 1,000 calls a day.
-  - `/api/music-news`: Louder RSS (which includes Metal Hammer), plus Google News RSS for kerrang.com.
+  - `/api/music-news`: Louder RSS (which includes Metal Hammer, with photos), plus Google News RSS for kerrang.com (no photos).
   - `/api/new-releases`: Rob's Tidal New Release Mix (openapi.tidal.com/v2), going mix → playlist → tracks → albums with cover art. It needs `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`, plus a one-time sign-in at `/tidal/login` (PKCE, scope `recommendations.read`). The redirect URI is the board page itself, `http://localhost:8686` with no trailing slash, which must match the Tidal app exactly or login gives error 11102 (override with `TIDAL_REDIRECT_URI`); the server spots Tidal's `?code=&state=` there, saves the token and redirects to `/#releases`. Sign-in errors show on the New Releases tab. The app must have the `recommendations.read` scope ticked (error 1002 = scope not allowed). The device-code sign-in isn't allowed for this app. The refresh token lives in `.cache/tidal-token.json`. Tracks and albums are read with an app-only (client credentials) token. Album links use `tidal://album/ID`, which opens the Tidal app installed on Rob's Mac.
   - `/api/sonos/play-album?id=` (POST): plays a Tidal album on Sonos using the speakers' local UPnP/SOAP API on port 1400. This is unofficial: the official cloud Control API can't play arbitrary Tidal albums. It only works on the same network as the speakers. It finds them by SSDP (override with `SONOS_HOST`), sends commands to the group coordinator for `SONOS_ROOM` (default `Office`), clears the queue, adds `x-rincon-cpcontainer:1004206calbum%2f<ID>?sid=174&flags=8300&sn=<sn>`, then plays. The Tidal account `sn` (10 on Rob's system) is read from a Tidal favourite or queue item and cached in `.cache/sonos.json` (override with `SONOS_TIDAL_SN`).
-- **Front end** is ES modules in `js/`. `main.js` runs `refreshAll` every 60s. `sidebar.js` rotates the sidebar panels every 10s (`data-duration`).
+- **Front end** is ES modules in `js/`. `main.js` runs `refreshAll` every 60s. `sidebar.js` rotates the sidebar panels every 10s (`data-duration`). `news.js` renders the headline panels (shared by `music-news.js`) and drops stories that don't fit.
   - `config.js` holds the stations, bus stops (each with `area` and `source`: tfl or bustimes), National Rail pairs, Eurostar, places and news feeds. Rob edits this file directly.
   - `tfl-stations.js` holds `initStationTabs`, which drives every `.tabs[role=tablist]`. The sidebar area bar (`data-switches-area`) toggles every `[data-area]` element (E7 = home, W1 = work, TN17). This file also holds `lineBadge()`.
   - `dom.js` has the delay helpers: `DELAY_THRESHOLD_MIN = 2`, `delayTag`, `minutesLate`, `minutesUntil`.
-- **Layout** lives in `css/styles.css`. The grid has flights and news on the left and the transport card on the right, with a fixed sidebar on the right. Spacing comes from `--panel-gap` (28px) and `--ticker-height`.
+- **Layout** lives in `css/styles.css`. The grid has flights and new releases on the left and the transport card on the right, with a fixed sidebar on the right. Spacing comes from `--panel-gap` (28px). There's no bottom ticker any more, so the page and sidebar run to the bottom of the screen.
 
 ## Panels (what's been built)
 
 - **Flights Overhead**: a working split-flap (Solari) board built by `js/split-flap.js`: a fixed grid of character tiles (8 rows), each flipping through the character drum to its new letter when a value changes. Letter colours are amber, with LHR blue, LCY green and Arriving green. Columns are Flight, From/To city, Airport, Feet, Knots and Status. It filters to under 7,000 ft and at least 90 kt, uses the adsbdb route where it's known, and otherwise falls back to a position-based guess. It uses sample data if OpenSky fails.
   - Headless screenshots with `--virtual-time-budget` catch the tiles stuck mid-flip, because the animations run in real time. To see the settled board, screenshot after a real wait (e.g. over the DevTools protocol).
-- **Music**: sits under the flights board, with News / New Releases tabs. New Releases is the default view (`#news` in the URL hash opens News).
-  - News shows 6 stories (Rob's setting) from Louder and Kerrang!.
-  - New Releases shows Rob's Tidal New Release Mix as albums with artwork, 8 per page, paging every 10s.
+- **New Releases**: sits under the flights board. Rob's Tidal New Release Mix as albums with artwork, 8 per page, paging every 10s.
   - Clicking an album with E7 selected plays it on the Office Sonos, with the result shown in the footer. With W1 or TN17 selected, it opens the Tidal app.
 - **Transport**: one card with Train / Bus / Eurostar tabs.
   - Train:
@@ -57,7 +55,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, liv
   - Time and weather (Open-Meteo) is the default panel.
   - The Premier League table is second.
   - Fixtures is third: Liverpool's next 3 games, then that day's games in the competitions listed above, then the next day's if any. Rows that don't fit are trimmed to "+N more".
-- **Ticker**: Guardian, Independent and BBC News and Sport, with breaking-news highlighting.
+  - Then News Headlines, Music News (6 stories from each of Louder and Kerrang!) and Sports Headlines: stories stacked newest first with a thumbnail where the feed has one. Breaking stories (first published in the last hour) get a yellow tag.
 
 ## Decisions and things tried
 

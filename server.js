@@ -20,31 +20,37 @@ const MIME_TYPES = {
 const RSS_FEEDS = [
   {
     source: "Guardian News",
+    kind: "news", // which sidebar panel: News Headlines or Sports Headlines
     url: "https://www.theguardian.com/uk-news/rss",
     fallbackUrl: "https://www.theguardian.com/uk-news"
   },
   {
     source: "Guardian Sport",
+    kind: "sport", // which sidebar panel: News Headlines or Sports Headlines
     url: "https://www.theguardian.com/sport/rss",
     fallbackUrl: "https://www.theguardian.com/sport"
   },
   {
     source: "Independent News",
+    kind: "news", // which sidebar panel: News Headlines or Sports Headlines
     url: "https://www.independent.co.uk/news/uk/rss",
     fallbackUrl: "https://www.independent.co.uk/news/uk"
   },
   {
     source: "Independent Sport",
+    kind: "sport", // which sidebar panel: News Headlines or Sports Headlines
     url: "https://www.independent.co.uk/sport/rss",
     fallbackUrl: "https://www.independent.co.uk/sport"
   },
   {
     source: "BBC News",
+    kind: "news", // which sidebar panel: News Headlines or Sports Headlines
     url: "https://feeds.bbci.co.uk/news/rss.xml",
     fallbackUrl: "https://www.bbc.co.uk/news"
   },
   {
     source: "BBC Sport",
+    kind: "sport", // which sidebar panel: News Headlines or Sports Headlines
     url: "https://feeds.bbci.co.uk/sport/rss.xml",
     fallbackUrl: "https://www.bbc.co.uk/sport"
   }
@@ -131,8 +137,30 @@ async function firstPublishedFor(key, link, pubDate) {
   return recordFirstPublished(key, pubDate);
 }
 
-function parseRssItems(xml, feed, limit = 2) {
-  const { source, fallbackUrl } = feed;
+// A story's photo from its RSS item, if it has one: media:thumbnail / media:content (BBC, Guardian,
+// Independent) or an image enclosure (Louder). Picks the smallest that is at least 300px wide, as
+// the sidebar shows it as a thumbnail; BBC's 240px thumbnails are swapped for its 480px size.
+function rssImage(block) {
+  const candidates = [...block.matchAll(/<(?:media:thumbnail|media:content|enclosure)\b([^>]*)>/gi)]
+    .map((m) => {
+      const attrs = m[1];
+      const url = decodeXmlEntities(attrs.match(/\burl="([^"]+)"/i)?.[1] || "");
+      const type = attrs.match(/\b(?:type|medium)="([^"]+)"/i)?.[1] || "image";
+      const width = Number(attrs.match(/\bwidth="(\d+)"/i)?.[1]) || 0;
+      return { url, width, isImage: /image/i.test(type) || /^media:thumbnail/i.test(m[0].slice(1)) };
+    })
+    .filter((c) => /^https:\/\//.test(c.url) && c.isImage);
+  if (!candidates.length) return null;
+  const bigEnough = candidates.filter((c) => c.width >= 300).sort((a, b) => a.width - b.width);
+  const pick = bigEnough[0] || candidates.sort((a, b) => b.width - a.width)[0];
+  return pick.url.replace(/(ichef\.bbci\.co\.uk\/ace\/standard\/)240\//, "$1480/");
+}
+
+// Stories per news feed: enough to fill the News and Sports Headlines panels.
+const NEWS_PER_FEED = 5;
+
+function parseRssItems(xml, feed, limit = NEWS_PER_FEED) {
+  const { source, kind, fallbackUrl } = feed;
   const itemMatches = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0, limit);
   return Promise.all(
     itemMatches.map(async (m) => {
@@ -146,8 +174,10 @@ function parseRssItems(xml, feed, limit = 2) {
       const first = await firstPublishedFor(key, link, dateMatch?.[1]?.trim());
       return {
         source,
+        kind,
         title: decodeXmlEntities(titleMatch?.[1] || "Headline"),
         link,
+        image: rssImage(block),
         publishedAt: first ? new Date(first).toISOString() : null,
         breaking: first !== null && Date.now() - first <= BREAKING_WINDOW_MS
       };
@@ -173,16 +203,16 @@ async function handleNewsApi(res) {
         });
         if (!response.ok) return [];
         const xml = await response.text();
-        return await parseRssItems(xml, feed, 2);
+        return await parseRssItems(xml, feed);
       } catch {
         return [];
       }
     })
   );
   saveFirstPublished();
-  // Breaking stories go to the front of the ticker.
-  const items = results.flat();
-  sendJson(res, 200, { items: [...items.filter((i) => i.breaking), ...items.filter((i) => !i.breaking)] });
+  // Newest first; breaking stories are the newest, so they lead each panel.
+  const items = results.flat().sort((a, b) => Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0));
+  sendJson(res, 200, { items });
 }
 
 async function handleFlightsApi(reqUrl, res) {
@@ -615,6 +645,9 @@ const MUSIC_NEWS_PER_SOURCE = 6;
 const MUSIC_NEWS_TTL_MS = 15 * 60 * 1000;
 let musicNewsCache = null;
 
+// Louder's images are 1920px wide: ask its CDN for a 480px copy, which is plenty for a thumbnail.
+const musicImage = (block) => rssImage(block)?.replace(/-1920-80\.(jpg|png|webp)$/i, "-480-80.$1") || null;
+
 async function readMusicFeed(feed) {
   const response = await fetch(feed.url, { headers: { "User-Agent": "Mozilla/5.0 (desktop-screen wallboard)" } });
   if (!response.ok) throw new Error(`${feed.source} feed status ${response.status}`);
@@ -626,7 +659,8 @@ async function readMusicFeed(feed) {
       source: feed.source,
       title: feed.stripSuffix ? title.replace(feed.stripSuffix, "") : title,
       link: get("link"),
-      publishedAt: get("pubDate")
+      publishedAt: get("pubDate"),
+      image: musicImage(m[1])
     };
   });
 }

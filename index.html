@@ -18,17 +18,10 @@
       <div class="flight-board" id="flightsList"></div>
     </section>
 
-    <!-- Music news: Louder, Metal Hammer and Kerrang! -->
+    <!-- New releases: Rob's Tidal New Release Mix (music news is a sidebar panel) -->
     <section class="card area-news">
       <div class="card-header">
-        <span class="card-title">Music</span>
-        <div class="tabs" role="tablist" aria-label="Music">
-          <button class="tab" role="tab" aria-selected="false" aria-controls="musicNewsPanel" data-tab="news">News</button>
-          <button class="tab is-active" role="tab" aria-selected="true" aria-controls="newReleasesPanel" data-tab="releases">New Releases</button>
-        </div>
-      </div>
-      <div id="musicNewsPanel" hidden>
-        <div class="list" id="musicNewsList"></div>
+        <span class="card-title">New Releases</span>
       </div>
       <!-- Tidal New Release Mix, grouped into albums; pages every 10 seconds when there are more than fit -->
       <div id="newReleasesPanel">
@@ -68,8 +61,9 @@
     </section>
   </main>
 
-  <!-- Fixed right sidebar: rotates Time & Weather (shown first), Premier League table and Fixtures, 10s each -->
-  <aside class="sidebar" aria-label="Train areas, time, weather and football">
+  <!-- Fixed right sidebar: rotates Time & Weather (shown first), Premier League table, Fixtures,
+       News Headlines, Music News and Sports Headlines, 10s each -->
+  <aside class="sidebar" aria-label="Train areas, time, weather, football and headlines">
     <!-- Area tabs: switch the Transport card's trains and buses between areas -->
     <div class="tabs sidebar-tabs" role="tablist" aria-label="Areas" data-switches-area>
       <button class="tab is-active" role="tab" aria-selected="true" aria-controls="stationsHome" data-tab="home">E7</button>
@@ -108,16 +102,30 @@
           <div id="dayMatches"></div>
         </div>
       </section>
+
+      <!-- Headlines: stacked stories with a photo where the feed has one; those that don't fit are dropped -->
+      <section class="card sidebar-panel" id="sidebarNews" data-duration="10000" aria-hidden="true">
+        <div class="card-header">
+          <span class="card-title">News Headlines</span>
+        </div>
+        <div class="story-list" id="newsHeadlines"></div>
+      </section>
+
+      <section class="card sidebar-panel" id="sidebarMusicNews" data-duration="10000" aria-hidden="true">
+        <div class="card-header">
+          <span class="card-title">Music News</span>
+        </div>
+        <div class="story-list" id="musicNewsList"></div>
+      </section>
+
+      <section class="card sidebar-panel" id="sidebarSport" data-duration="10000" aria-hidden="true">
+        <div class="card-header">
+          <span class="card-title">Sports Headlines</span>
+        </div>
+        <div class="story-list" id="sportHeadlines"></div>
+      </section>
     </div>
   </aside>
-
-  <!-- 6. Fixed Bottom Scrolling News & Sport Ticker -->
-  <footer class="ticker-bar" aria-label="Guardian, Independent and BBC News and Sport Headlines">
-    <div class="ticker-label">News &amp; Sport</div>
-    <div class="ticker-viewport">
-      <div class="ticker-track" id="newsList"></div>
-    </div>
-  </footer>
 
   <script type="module" src="./js/main.js"></script>
 </body>

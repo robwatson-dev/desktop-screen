@@ -8,9 +8,8 @@
   --accent: #38bdf8;
   --accent-2: #34d399;
   --warn: #fbbf24;
-  /* Space between panels (and between the panels and the news ticker) */
+  /* Space between panels */
   --panel-gap: 28px;
-  --ticker-height: 48px;
 }
 
 * {
@@ -23,7 +22,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  padding: 14px 14px calc(var(--ticker-height) + var(--panel-gap));
+  padding: 14px;
   min-height: 100vh;
 }
 
@@ -81,7 +80,7 @@ header h1 {
   position: fixed;
   top: 14px;
   right: 14px;
-  bottom: calc(var(--ticker-height) + var(--panel-gap)); /* clears the news ticker */
+  bottom: 14px;
   width: var(--sidebar-width);
   z-index: 40;
   display: flex;
@@ -748,14 +747,6 @@ header h1 {
   white-space: nowrap;
 }
 
-.dep-status.is-late {
-  color: var(--warn);
-}
-
-.dep-status.is-bad {
-  color: #f87171;
-}
-
 /* Delayed trains and buses: amber tag, tinted row with an amber edge */
 .delay-tag {
   display: inline-block;
@@ -842,85 +833,6 @@ header h1 {
   font-size: 0.78rem;
 }
 
-/* Fixed Bottom Scrolling News & Sport Ticker */
-.ticker-bar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: var(--ticker-height);
-  background: var(--panel);
-  border-top: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  z-index: 50;
-}
-
-.ticker-label {
-  flex: 0 0 auto;
-  height: 100%;
-  padding: 0 14px;
-  display: flex;
-  align-items: center;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: var(--accent);
-  background: var(--panel-2);
-  border-right: 1px solid var(--border);
-  z-index: 2;
-}
-
-.ticker-viewport {
-  flex: 1 1 auto;
-  overflow: hidden;
-  position: relative;
-}
-
-.ticker-track {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-  gap: 28px;
-  padding-left: 24px;
-  will-change: transform;
-  animation: ticker-scroll var(--ticker-duration, 45s) linear infinite;
-}
-
-.ticker-bar:hover .ticker-track {
-  animation-play-state: paused;
-}
-
-.ticker-item {
-  display: inline-flex;
-  align-items: center;
-  color: var(--text);
-  text-decoration: none;
-  font-size: 0.86rem;
-}
-
-.ticker-item:hover {
-  color: var(--accent);
-}
-
-@keyframes ticker-scroll {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ticker-track {
-    animation: none;
-    flex-wrap: wrap;
-    white-space: normal;
-  }
-}
 /* TfL Stations: Home / Work tabs */
 .card-header:has(.tabs) {
   align-items: center;
@@ -986,67 +898,89 @@ header h1 {
   min-width: 0;
 }
 
-/* Breaking news in the ticker: yellow highlight, black text */
-.ticker-item.is-breaking {
-  background: #facc15;
-  color: #000000;
-  padding: 4px 10px;
-  border-radius: 4px;
-  font-weight: 700;
-}
-
-.ticker-item.is-breaking:hover {
-  color: #000000;
-  background: #fde047;
-}
-
-.ticker-item.is-breaking .source-tag {
-  color: #000000;
-}
-
+/* Breaking: first published in the last hour */
 .breaking-tag {
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.4px;
-  margin-right: 8px;
+  margin-right: 6px;
   padding: 1px 5px;
-  border: 1px solid #000000;
   border-radius: 3px;
+  background: #facc15;
+  color: #000000;
 }
 
-/* Eurostar tab */
-.es-time {
-  flex: 0 0 auto;
-  min-width: 3.2em;
+/* Sidebar headline panels: News Headlines, Music News, Sports Headlines.
+   Stories stack with a thumbnail where the feed has one; js/news.js drops any that don't fit. */
+.story-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-/* Music News */
-.news-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+.story {
+  display: flex;
   gap: 10px;
+  align-items: flex-start;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--panel-2);
   color: inherit;
   text-decoration: none;
+  flex: 0 0 auto;
 }
 
-.news-title {
+.story.is-breaking { box-shadow: inset 3px 0 0 #facc15; }
+
+.story-img {
+  flex: 0 0 104px;
+  width: 104px;
+  height: 70px;
+  object-fit: cover;
+  border-radius: 5px;
+  background: #0e141f;
+}
+
+.story-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.story-title {
+  font-size: 0.84rem;
   font-weight: 600;
-  line-height: 1.35;
-  /* Two lines at most */
+  line-height: 1.3;
+  /* Three lines at most */
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.news-side {
+.story-meta {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
+  align-items: center;
   white-space: nowrap;
+  min-width: 0;
+}
+
+/* On a narrow line the source name gives way, so the age always shows */
+.story-meta .source-tag {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.story-meta .breaking-tag,
+.story-meta .news-age {
+  flex: 0 0 auto;
 }
 
 .news-age {
@@ -1054,7 +988,7 @@ header h1 {
   color: var(--muted);
 }
 
-/* Music card: News / New Releases (Tidal New Release Mix) */
+/* New Releases card (Tidal New Release Mix) */
 .release-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1124,6 +1058,3 @@ header h1 {
 
 .release-signin { color: var(--accent); font-weight: 600; }
 
-/* Each source has its own colour */
-.pill.src-louder { background: rgba(56, 189, 248, 0.15); color: var(--accent); }
-.pill.src-kerrang { background: rgba(251, 191, 36, 0.18); color: var(--warn); }
