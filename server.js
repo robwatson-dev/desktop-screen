@@ -473,7 +473,9 @@ function parseDepartureBoard(data) {
     destination: (svc.destination || []).map((d) => d.locationName).filter(Boolean).join(" & ") || "Service",
     operator: svc.operator || null,
     cancelled: Boolean(svc.isCancelled) || /cancel/i.test(svc.etd || ""),
-    reason: svc.cancelReason || svc.delayReason || null
+    reason: svc.cancelReason || svc.delayReason || null,
+    // Every station the train still calls at (CRS codes), so a board can be split by direction.
+    calling: (svc.subsequentCallingPoints || []).flatMap((list) => (list.callingPoint || []).map((c) => c.crs)).filter(Boolean)
   }));
   const messages = (data?.nrccMessages || [])
     .map((m) => stripHtml(typeof m === "string" ? m : m.Value ?? m.value ?? ""))
@@ -490,7 +492,7 @@ async function handleNationalRailApi(reqUrl, res) {
   const crs = (reqUrl.searchParams.get("crs") || "").toUpperCase();
   const filterCrs = (reqUrl.searchParams.get("filterCrs") || "").toUpperCase();
   const filterType = reqUrl.searchParams.get("filterType") === "from" ? "from" : "to";
-  const numRows = Math.min(Math.max(Number(reqUrl.searchParams.get("rows")) || 10, 1), 20);
+  const numRows = Math.min(Math.max(Number(reqUrl.searchParams.get("rows")) || 10, 1), 50);
   if (!/^[A-Z]{3}$/.test(crs) || (filterCrs && !/^[A-Z]{3}$/.test(filterCrs))) {
     sendJson(res, 400, { error: "crs and filterCrs must be 3-letter station codes", services: [] });
     return;

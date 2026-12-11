@@ -94,10 +94,15 @@ const DEFAULT_CONFIG = {
   // Charing Cross and Cannon Street (London Bridge and Waterloo East left out on purpose),
   // showing each train once at the first of those stations it still has to leave from.
   // tab: which area the board shows under ("home" = E7, "work" = W1, "tn17"). E7 and W1 give each
-  // station its own tab; TN17's boards sit side by side.
+  // station (or group) its own tab; TN17's boards sit side by side.
   nationalRailStations: [
-    { name: "Stratford", tab: "home", crs: "SRA", limit: 8 },
-    { name: "Stratford International", tab: "home", crs: "SFA", limit: 8 },
+    // group: boards sharing a tab, side by side. callsAt: only trains that call at one of these
+    // stations (Stratford's eastbound trains all call at Maryland, Romford, Shenfield, Chelmsford or
+    // Colchester; every eastbound HS1 train calls at Ebbsfleet).
+    { name: "Stratford (Eastbound)", group: "Stratford", tab: "home", crs: "SRA", callsAt: ["MYL", "RMF", "SNF", "CHM", "COL"], limit: 8 },
+    { name: "Stratford to Liverpool St", group: "Stratford", tab: "home", crs: "SRA", callsAt: ["LST"], limit: 8 },
+    { name: "Stratford International (Eastbound)", group: "Stratford International", tab: "home", crs: "SFA", callsAt: ["EBD"], limit: 8 },
+    { name: "Stratford International to St Pancras (Intl)", group: "Stratford International", tab: "home", crs: "SFA", callsAt: ["STP"], limit: 8 },
     { name: "Charing Cross", tab: "work", crs: "CHX", limit: 8 },
     { name: "Waterloo", tab: "work", crs: "WAT", limit: 8 },
     { name: "Euston", tab: "work", crs: "EUS", limit: 8 },

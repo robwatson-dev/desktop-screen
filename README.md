@@ -52,7 +52,9 @@ Disrupted lines come first, with TfL's reason; lines with a good service follow 
 Departure boards from National Rail, laid out like the Eurostar board: a split-flap board of the next
 8 departures, with when it was last updated:
 
-- **E7**: Stratford and Stratford International, one tab each.
+- **E7**: Stratford and Stratford International, one tab each, each split into two boards side by side:
+  Stratford (Eastbound) and Stratford to Liverpool St; Stratford International (Eastbound) and
+  Stratford International to St Pancras (Intl).
 - **W1**: Charing Cross, Waterloo, Euston, King's Cross, St Pancras and Paddington, one tab each.
 - **TN17**: Staplehurst to London (All) and London (All) to Staplehurst, side by side. The London
   side merges Charing Cross and Cannon Street, showing each train once.
