@@ -71,12 +71,16 @@ const FIELDS = [
 
 const STATUS_CLASS = { ARRIVING: "is-arr", DEPARTED: "is-dep", OVERHEAD: "" };
 
-// Emergency helicopters get the whole row highlighted. UKP is the UK police callsign (the
-// National Police Air Service, which flies for the Met); HLE ("Helimed") is every UK air
-// ambulance, of which London's Air Ambulance is HLE27 and HLE28.
-const EMERGENCY = [
-  { test: /^UKP\d/, rowClass: "is-police", status: "POLICE" },
-  { test: /^HLE2[78]$/, rowClass: "is-ambulance", status: "MEDICAL" }
+// Police, air ambulance and military aircraft get the whole row's letters coloured.
+// UKP is the UK police callsign (the National Police Air Service, which flies for the Met). HLE
+// ("Helimed") is every UK air ambulance, of which London's Air Ambulance is HLE27 and HLE28.
+// Military: transponder codes in the UK (43C...) or US (AE...) military blocks, or callsigns
+// RRR (RAF "Ascot" transport) and RCH (USAF "Reach"). Aircraft that switch off their position
+// broadcast, as fighters often do, can't appear at all.
+const HIGHLIGHTS = [
+  { test: (f) => /^UKP\d/.test(f.callsign), rowClass: "is-police", status: "POLICE" },
+  { test: (f) => /^HLE2[78]$/.test(f.callsign), rowClass: "is-ambulance", status: "MEDICAL" },
+  { test: (f) => /^(43c|ae)/.test(f.icao24) || /^(RRR|RCH)\d/.test(f.callsign), rowClass: "is-military", status: "MILITARY" }
 ];
 // Heathrow and London City keep their colours wherever they appear.
 const airportClass = (code) => (code === "LHR" || code === "LCY" ? `fb-${code.toLowerCase()}` : "");
@@ -129,6 +133,7 @@ export async function updateFlights() {
       .filter(({ s, altM }) => !s[8] && altM != null && s[5] != null && s[6] != null)
       .map(({ s, altM }) => ({
         callsign: (s[1] || s[0] || "UNKNOWN").trim().toUpperCase(),
+        icao24: (s[0] || "").toLowerCase(),
         altFt: Math.max(0, altM * 3.28084),
         spdKt: s[9] != null ? s[9] * 1.94384 : null,
         km: distanceKm(s[6], s[5], CENTRAL_LONDON.lat, CENTRAL_LONDON.lon)
@@ -144,11 +149,11 @@ export async function updateFlights() {
     const routes = await fetchRoutes(nearest.map((f) => f.callsign));
     showFlights(
       nearest.map((f) => {
-        const emergency = EMERGENCY.find((e) => e.test.test(f.callsign));
+        const highlight = HIGHLIGHTS.find((h) => h.test(f));
         return {
           cs: f.callsign,
           ...describe(routes[f.callsign]),
-          ...(emergency && { status: emergency.status, rowClass: emergency.rowClass }),
+          ...(highlight && { status: highlight.status, rowClass: highlight.rowClass }),
           alt: Math.round(f.altFt).toLocaleString("en-GB"),
           spd: f.spdKt != null ? String(Math.round(f.spdKt)) : "-"
         };
