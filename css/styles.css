@@ -549,7 +549,8 @@ header h1 {
 
 /* Letter colours carried over from the previous board */
 .sf-field.sf-flight { color: #fff3c4; }
-.sf-field.fb-lhr { color: #60a5fa; text-shadow: 0 0 6px rgba(96, 165, 250, 0.35); }
+.sf-field.fb-lhr,
+.sf-field.fb-lgw { color: #60a5fa; text-shadow: 0 0 6px rgba(96, 165, 250, 0.35); }
 .sf-field.fb-lcy { color: #4ade80; text-shadow: 0 0 6px rgba(74, 222, 128, 0.35); }
 .sf-field.is-arr { color: #4ade80; text-shadow: 0 0 6px rgba(74, 222, 128, 0.4); }
 .sf-field.is-dep { color: #ffb000; }

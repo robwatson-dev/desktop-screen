@@ -17,8 +17,8 @@ const ALL_BOX = {
 };
 const inBox = (b, lat, lon) => lat >= b.lamin && lat <= b.lamax && lon >= b.lomin && lon <= b.lomax;
 
-// London's airports, named on the board (other airports show their city). LHR and LCY keep
-// their colours from the old board: Heathrow blue, London City green.
+// London's airports, named on the board (other airports show their city). Heathrow and Gatwick
+// are blue, London City green.
 const LONDON_AIRPORTS = {
   LHR: "Heathrow",
   LCY: "London City",
@@ -107,8 +107,8 @@ const HIGHLIGHTS = [
   { test: (f) => /^HLE2[78]$/.test(f.callsign), rowClass: "is-ambulance", status: "MEDICAL" },
   { test: (f) => /^(43c|ae)/.test(f.icao24) || /^(RRR|RCH)\d/.test(f.callsign), rowClass: "is-military", status: "MILITARY" }
 ];
-// Heathrow and London City keep their colours wherever they appear.
-const airportClass = (code) => (code === "LHR" || code === "LCY" ? `fb-${code.toLowerCase()}` : "");
+// Heathrow and Gatwick are blue and London City green, wherever they appear.
+const airportClass = (code) => (["LHR", "LGW", "LCY"].includes(code) ? `fb-${code.toLowerCase()}` : "");
 
 // iPads and phones only (the same media query as the small-screen CSS): when the board is under
 // COMPACT_BELOW_PX wide, its tiles get too small, so it shows Flight, From, To and Status with
