@@ -1,5 +1,4 @@
 import { CONFIG } from "./config.js";
-import { setHtml } from "./dom.js";
 import { renderTimeWeather, updateWeather } from "./time-weather.js";
 import { updatePremierLeague, updateFixtures } from "./premier-league.js";
 import { updateFlights } from "./flights.js";
@@ -26,7 +25,6 @@ async function refreshAll() {
     updateBuses(),
     updateNews()
   ]);
-  setHtml("headerStatus", `Updated ${new Date().toLocaleTimeString("en-GB")}`);
 }
 
 renderTimeWeather();

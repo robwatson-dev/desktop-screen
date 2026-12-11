@@ -92,107 +92,20 @@ const DEFAULT_CONFIG = {
     lamax: 51.65,
     lomin: -0.55,
     lomax: 0.20
-  },
-  newsFeeds: [
-    {
-      source: "Guardian News",
-      url: "https://www.theguardian.com/uk-news/rss",
-      fallbackUrl: "https://www.theguardian.com/uk-news"
-    },
-    {
-      source: "Guardian Sport",
-      url: "https://www.theguardian.com/sport/rss",
-      fallbackUrl: "https://www.theguardian.com/sport"
-    },
-    {
-      source: "Independent News",
-      url: "https://www.independent.co.uk/news/uk/rss",
-      fallbackUrl: "https://www.independent.co.uk/news/uk"
-    },
-    {
-      source: "Independent Sport",
-      url: "https://www.independent.co.uk/sport/rss",
-      fallbackUrl: "https://www.independent.co.uk/sport"
-    },
-    {
-      source: "BBC News",
-      url: "https://feeds.bbci.co.uk/news/rss.xml",
-      fallbackUrl: "https://www.bbc.co.uk/news"
-    },
-    {
-      source: "BBC Sport",
-      url: "https://feeds.bbci.co.uk/sport/rss.xml",
-      fallbackUrl: "https://www.bbc.co.uk/sport"
-    }
-  ]
+  }
 };
 
-function normalizeBusStops(rawStops) {
-  const sourceStops = Array.isArray(rawStops) && rawStops.length ? rawStops : DEFAULT_CONFIG.busStops;
-  return sourceStops
-    .filter((stop) => stop && typeof stop.id === "string" && stop.id.trim().length > 0)
-    .map((stop) => {
-      const rawRoutes =
-        stop.routes instanceof Set
-          ? Array.from(stop.routes)
-          : Array.isArray(stop.routes)
-            ? stop.routes
-            : [];
-      return {
-        area: stop.area || "home",
-        source: stop.source === "bustimes" ? "bustimes" : "tfl",
-        id: stop.id.trim(),
-        label: stop.label || stop.id.trim(),
-        routes: new Set(rawRoutes.map((r) => String(r).trim()))
-      };
-    });
-}
-
-function normalizeConfig(overrides = {}) {
-  const merged = {
-    ...DEFAULT_CONFIG,
-    ...overrides,
-    flightBox: {
-      ...DEFAULT_CONFIG.flightBox,
-      ...(overrides.flightBox || {})
-    }
-  };
-
-  const refreshIntervalMs =
-    typeof merged.refreshIntervalMs === "number" && merged.refreshIntervalMs >= 5_000
-      ? merged.refreshIntervalMs
-      : 60_000;
-
-  return {
-    tflAppKey: typeof merged.tflAppKey === "string" ? merged.tflAppKey.trim() : "",
-    refreshIntervalMs,
-    busStops: normalizeBusStops(merged.busStops),
-    stations:
-      Array.isArray(merged.stations) && merged.stations.length
-        ? merged.stations
-        : DEFAULT_CONFIG.stations,
-    nationalRailStations: Array.isArray(merged.nationalRailStations)
-      ? merged.nationalRailStations
-      : DEFAULT_CONFIG.nationalRailStations,
-    eurostar: { ...DEFAULT_CONFIG.eurostar, ...(merged.eurostar || {}) },
-    places:
-      Array.isArray(merged.places) && merged.places.length
-        ? merged.places
-        : DEFAULT_CONFIG.places,
-    flightBox: merged.flightBox,
-    newsFeeds:
-      Array.isArray(merged.newsFeeds) && merged.newsFeeds.length
-        ? merged.newsFeeds
-        : DEFAULT_CONFIG.newsFeeds
-  };
-}
-
-const runtimeOverrides =
-  typeof window !== "undefined" && window.WALLBOARD_CONFIG && typeof window.WALLBOARD_CONFIG === "object"
-    ? window.WALLBOARD_CONFIG
-    : {};
-
-export const CONFIG = normalizeConfig(runtimeOverrides);
+// Bus stops get their defaults filled in, and their routes as a Set for quick lookups.
+export const CONFIG = {
+  ...DEFAULT_CONFIG,
+  busStops: DEFAULT_CONFIG.busStops.map((stop) => ({
+    ...stop,
+    area: stop.area || "home",
+    source: stop.source === "bustimes" ? "bustimes" : "tfl",
+    label: stop.label || stop.id,
+    routes: new Set(stop.routes.map(String))
+  }))
+};
 
 export function tflAuthQuery() {
   return CONFIG.tflAppKey ? `?app_key=${encodeURIComponent(CONFIG.tflAppKey)}` : "";

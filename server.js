@@ -1147,7 +1147,7 @@ async function handleRequest(req, res) {
     reqUrl.searchParams.has("state") &&
     (reqUrl.searchParams.has("code") || reqUrl.searchParams.has("error")) &&
     reqUrl.pathname === new URL(tidalRedirectUri()).pathname;
-  if (reqUrl.pathname === "/tidal/callback" || isTidalReturn) {
+  if (isTidalReturn) {
     await handleTidalCallback(reqUrl, res);
     return;
   }
