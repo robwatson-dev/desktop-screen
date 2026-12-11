@@ -86,14 +86,24 @@ const DEFAULT_CONFIG = {
     { name: "Clippers", label: "Barking Riverside Pier", tab: "home", naptanIds: ["930GBRVS"], modes: ["rb1"], clippers: true, bounds: ["Westbound"], limit: 5 },
     { name: "Clippers", label: "Embankment Pier", tab: "work", naptanIds: ["930GEMB"], modes: ["rb1", "rb6"], clippers: true, limit: 5 }
   ],
-  // National Rail boards (shown side by side on the TN17 tab). crs is a station's 3-letter code,
+  // National Rail boards. crs is a station's 3-letter code,
   // or a list of codes merged into one board; filterCrs/filterType keep only trains going "to"
   // (or coming "from") that station. Needs RDM_API_KEY in .env on the server.
   // Every London-bound train from Staplehurst calls at London Bridge (LBG), whichever terminus it
   // ends at, so that one filter covers all of London. Coming back, the London (All) board merges
   // Charing Cross and Cannon Street (London Bridge and Waterloo East left out on purpose),
   // showing each train once at the first of those stations it still has to leave from.
+  // tab: which area the board shows under ("home" = E7, "work" = W1, "tn17"). E7 and W1 give each
+  // station its own tab; TN17's boards sit side by side.
   nationalRailStations: [
+    { name: "Stratford", tab: "home", crs: "SRA", limit: 10 },
+    { name: "Stratford International", tab: "home", crs: "SFA", limit: 10 },
+    { name: "Charing Cross", tab: "work", crs: "CHX", limit: 10 },
+    { name: "Waterloo", tab: "work", crs: "WAT", limit: 10 },
+    { name: "Euston", tab: "work", crs: "EUS", limit: 10 },
+    { name: "King's Cross", tab: "work", crs: "KGX", limit: 10 },
+    { name: "St Pancras", tab: "work", crs: "STP", limit: 10 },
+    { name: "Paddington", tab: "work", crs: "PAD", limit: 10 },
     { name: "Staplehurst to London (All)", tab: "tn17", crs: "SPU", filterCrs: "LBG", filterType: "to", heading: "Departures", limit: 8 },
     { name: "London (All) to Staplehurst", tab: "tn17", crs: ["CHX", "CST"], filterCrs: "SPU", filterType: "to", heading: "Departures", limit: 8 }
   ],

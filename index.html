@@ -35,19 +35,27 @@
       <div class="card-header">
         <span class="card-title">Transport</span>
         <div class="tabs" role="tablist" aria-label="Transport mode">
-          <button class="tab is-active" role="tab" aria-selected="true" aria-controls="modeTrain" data-tab="train">Train</button>
-          <!-- Line Status and Clippers are E7 and W1 only: the area tabs hide them on TN17 -->
-          <button class="tab" role="tab" aria-selected="false" aria-controls="modeStatus" data-tab="status" data-area="home work">Line Status</button>
+          <!-- Tube, TfL Status and Clippers are E7 and W1 only: the area tabs hide them on TN17,
+               which opens on National Rail -->
+          <button class="tab is-active" role="tab" aria-selected="true" aria-controls="modeTube" data-tab="tube" data-area="home work">Tube</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="modeStatus" data-tab="status" data-area="home work">TfL Status</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="modeRail" data-tab="rail">National Rail</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="modeClippers" data-tab="clippers" data-area="home work">Clippers</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="modeBus" data-tab="bus">Bus</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="modeEurostar" data-tab="eurostar">Eurostar</button>
         </div>
       </div>
 
-      <div class="tab-panel" id="modeTrain" role="tabpanel">
+      <div class="tab-panel" id="modeTube" role="tabpanel">
         <div class="list tab-panel" id="stationsHome" role="tabpanel" data-area="home"></div>
         <div class="list tab-panel" id="stationsWork" role="tabpanel" data-area="work" hidden></div>
-        <div class="list tab-panel" id="stationsTn17" role="tabpanel" data-area="tn17" hidden></div>
+      </div>
+
+      <!-- National Rail: station tabs on E7 and W1, the two Staplehurst boards side by side on TN17 -->
+      <div class="tab-panel" id="modeRail" role="tabpanel" hidden>
+        <div class="list tab-panel" id="railHome" data-area="home"></div>
+        <div class="list tab-panel" id="railWork" data-area="work" hidden></div>
+        <div class="list tab-panel" id="railTn17" data-area="tn17" hidden></div>
       </div>
 
       <!-- Every TfL line's status: the same on E7 and W1 -->
@@ -82,7 +90,7 @@
     <div class="tabs sidebar-tabs" role="tablist" aria-label="Areas" data-switches-area>
       <button class="tab is-active" role="tab" aria-selected="true" aria-controls="stationsHome" data-tab="home">E7</button>
       <button class="tab" role="tab" aria-selected="false" aria-controls="stationsWork" data-tab="work">W1</button>
-      <button class="tab" role="tab" aria-selected="false" aria-controls="stationsTn17" data-tab="tn17">TN17</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="railTn17" data-tab="tn17">TN17</button>
     </div>
 
     <!-- Panel tabs down the side: jump to any panel (it then stays for a minute before rotating on) -->

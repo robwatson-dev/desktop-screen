@@ -11,7 +11,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, new
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu \
     --window-size=1920,1080 --virtual-time-budget=12000 --screenshot=<scratchpad>/shot.png "http://localhost:3999/#hash"
   ```
-- A URL hash selects tabs, e.g. `#tn17,bus`.
+- A URL hash selects tabs, e.g. `#tn17,bus` or `#work,rail` (tab names: tube, status, rail, clippers, bus, eurostar).
 - Changes to server.js only take effect after the server restarts. Remind Rob to restart port 8686. A "Not found" JSON error usually means Rob's server is stale.
 
 ## Architecture
@@ -42,18 +42,20 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, new
   - Headless screenshots with `--virtual-time-budget` catch the tiles stuck mid-flip, because the animations run in real time. To see the settled board, screenshot after a real wait (e.g. over the DevTools protocol).
 - **New Releases**: sits under the flights board. Rob's Tidal New Release Mix as albums with artwork, 8 per page, paging every 10s.
   - Clicking an album with E7 selected plays it on the Office Sonos, with the result shown in the footer. With W1 or TN17 selected, it opens the Tidal app.
-- **Transport**: one card with Train / Line Status / Clippers / Bus / Eurostar tabs.
-  - Train:
-    - E7 and W1 show TfL stations, one tab per station (kept across refreshes). Each line has its own card, split into its two directions, 3 trains each (`limit` in `config.js`). Jubilee and Mildmay terminate at Stratford, so their Eastbound side is always empty there.
-    - TN17 shows two halves from National Rail: Staplehurst to London (All), which is the SPU board filtered to trains calling at London Bridge, and London (All) to Staplehurst. The second one merges the Charing Cross and Cannon Street boards (London Bridge and Waterloo East are left out at Rob's request, so trains show their terminus departure time). Each train appears once, at the first of those stations it still leaves from, matched on the number part of its serviceID (e.g. `11542808` in `11542808CHRX____`).
+- **Transport**: one card with Tube / TfL Status / National Rail / Clippers / Bus / Eurostar tabs on E7 and W1. TN17 only has National Rail / Bus / Eurostar: the tabs marked `data-area="home work"` hide there, and a hidden active tab falls back to the first visible one. Station tabs (`js/station-tabs.js`) remember the selected station per panel across refreshes.
+  - Tube (E7 and W1): TfL stations, one tab per station. Each line has its own card, split into its two directions, 3 trains each (`limit` in `config.js`). Jubilee and Mildmay terminate at Stratford, so their Eastbound side is always empty there.
+  - TfL Status (E7 and W1): every TfL line (tube, Elizabeth line, DLR, Overground, Tram, Cable Car). Disrupted lines come first, full width with the reason (severe before delays, then TfL's order). Lines running normally follow in two columns. A line with several statuses is coloured by the worst one (`worstStatus`), and the line badges on the Tube tabs use it too.
+  - National Rail (`nationalRailStations` in `config.js`, split-flap boards):
+    - E7: Stratford (SRA) and Stratford International (SFA), one tab each.
+    - W1: Charing Cross, Waterloo, Euston, King's Cross, St Pancras and Paddington, one tab each. Tabbed boards are full width, so destinations get 20 characters.
+    - TN17 shows two boards side by side: Staplehurst to London (All), which is the SPU board filtered to trains calling at London Bridge, and London (All) to Staplehurst. The second one merges the Charing Cross and Cannon Street boards (London Bridge and Waterloo East are left out at Rob's request, so trains show their terminus departure time). Each train appears once, at the first of those stations it still leaves from, matched on the number part of its serviceID (e.g. `11542808` in `11542808CHRX____`).
   - Bus: every stop is a full-width list, stacked one under another (E7 matches TN17).
     - E7 uses the same bustimes source and display as TN17 (timetable times, as bustimes has no live tracking for these London stops). Switching a stop back to TfL live times is `source: "tfl"` in `config.js`.
     - W1 is intentionally blank.
     - TN17 shows the route 5 towards Maidstone from Cranbrook, opp Congregational Church (stop 2400A023550A, via bustimes).
-  - Line Status (E7 and W1; hidden on TN17, falling back to Train): every TfL line (tube, Elizabeth line, DLR, Overground, Tram, Cable Car). Disrupted lines come first, full width with the reason (severe before delays, then TfL's order). Lines running normally follow in two columns. A line with several statuses is coloured by the worst one (`worstStatus`), and the line badges on the station tabs use it too.
-  - Clippers (E7 and W1; the tab hides on TN17, falling back to Train): Uber Boat (Thames Clippers) live from TfL's river-bus feed, in one card per pier (`clippers: true` in `config.js`). E7 is Barking Riverside Pier (930GBRVS), the end of RB1, so Westbound only (`bounds`). W1 is Embankment Pier (930GEMB), RB1 and RB6, split Eastbound | Westbound. TfL's inbound boats head west and outbound east. River boat statuses colour the badges but stay off the Line Status tab. RB1/RB6 colours are our own picks. `data-area` can list several areas ("home work").
+  - Clippers (E7 and W1): Uber Boat (Thames Clippers) live from TfL's river-bus feed, in one card per pier (`clippers: true` in `config.js`). E7 is Barking Riverside Pier (930GBRVS), the end of RB1, so Westbound only (`bounds`). W1 is Embankment Pier (930GEMB), RB1 and RB6, split Eastbound | Westbound. TfL's inbound boats head west and outbound east. River boat statuses colour the badges but stay off the TfL Status tab. RB1/RB6 colours are our own picks. `data-area` can list several areas ("home work").
   - Eurostar: St Pancras (STP) arrivals and departures for operator ES.
-  - TN17 and Eurostar boards use the same split-flap tiles as the flights board (Time, To/From, Expected), via `flapSlot`/`fillFlapSlots` in `js/split-flap.js`, which keep each board's tiles between refreshes. Station names are abbreviated to fit (Charing X, Cannon St, Paris, Brussels).
+  - National Rail and Eurostar boards use the same split-flap tiles as the flights board (Time, To/From, Expected), via `flapSlot`/`fillFlapSlots` in `js/split-flap.js`, which keep each board's tiles between refreshes. Station names are abbreviated to fit (Charing X, Cannon St, Paris, Brussels).
   - Split-flap was tried on the TfL (E7/W1) tube boards too, but Rob thought it looked terrible there and it was reverted. Tube boards are dot-matrix panels instead, like Underground platform displays (`.dmx` in `styles.css`): numbered rows of amber LED text (destination and minutes) with a dot grid laid over them, and a small block in each line's colour.
   - Delayed or cancelled trains and buses are highlighted.
   - TfL line badges are split pills. "Good service" is hidden, and delays and severe disruption are highlighted.

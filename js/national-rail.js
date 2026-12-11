@@ -1,6 +1,7 @@
 import { CONFIG } from "./config.js";
 import { setHtml, renderMutedRow, minutesLate, DELAY_THRESHOLD_MIN } from "./dom.js";
 import { flapSlot, fillFlapSlots } from "./split-flap.js";
+import { renderStationTabs, bindStationTabs } from "./station-tabs.js";
 
 const SOUTHEASTERN = "#389cff";
 
@@ -34,13 +35,19 @@ const NR_ROWS_DEFAULT = 8;
 // "11542808LNDNBDE_"), so the number alone identifies the same train at each London station.
 const trainKey = (id) => (id ? id.replace(/[A-Z_]+$/, "") : null);
 
+// Where each area's boards go. TN17's sit side by side (half width); E7 and W1 have one station per
+// tab, full width, so their destinations get more room.
+const AREA_PANELS = { home: "railHome", work: "railWork", tn17: "railTn17" };
+const SIDE_BY_SIDE = new Set(["tn17"]);
+Object.entries(AREA_PANELS).forEach(([area, id]) => SIDE_BY_SIDE.has(area) || bindStationTabs(id));
+
 function renderStation(st, data) {
   const limit = st.limit || NR_ROWS_DEFAULT;
   // The London (All) board lists trains by the London station they leave from.
   const merged = Array.isArray(st.crs);
   const fields = [
     { key: "time", label: "Time", width: 5 },
-    { key: "place", label: merged ? "From" : "To", width: 10 },
+    { key: "place", label: merged ? "From" : "To", width: SIDE_BY_SIDE.has(st.tab) ? 10 : 20 },
     { key: "expected", label: "Expected", width: 9 }
   ];
   const rows = data.services.slice(0, limit).map((svc) => {
@@ -66,7 +73,7 @@ function renderStation(st, data) {
     <div class="station-card">
       <div class="station-top">
         <strong>${st.name}</strong>
-        <div class="station-lines">${badges}</div>
+        <div class="station-badges">${badges}</div>
       </div>
       ${messages}
       <div class="dir-heading">${st.heading || "Departures"}</div>
@@ -125,13 +132,24 @@ export async function updateNationalRail() {
     stations.map(async (st) => {
       try {
         const data = Array.isArray(st.crs) ? await fetchMergedBoard(st) : await fetchBoard(st.crs, st);
-        return renderStation(st, data);
+        return { st, html: renderStation(st, data) };
       } catch (err) {
-        return `<div class="station-card"><strong>${st.name}</strong>${renderMutedRow(err.message)}</div>`;
+        return { st, html: `<div class="station-card"><strong>${st.name}</strong>${renderMutedRow(err.message)}</div>` };
       }
     })
   );
-  // Two or more stations sit side by side, each taking an equal share of the width.
-  setHtml("stationsTn17", cards.length > 1 ? `<div class="nr-columns">${cards.join("")}</div>` : cards.join(""));
-  fillFlapSlots(document.getElementById("stationsTn17"));
+  Object.entries(AREA_PANELS).forEach(([area, id]) => {
+    const own = cards.filter((c) => c.st.tab === area);
+    if (!own.length) {
+      setHtml(id, renderMutedRow("No National Rail stations configured"));
+      return;
+    }
+    if (SIDE_BY_SIDE.has(area)) {
+      // Two or more boards sit side by side, each taking an equal share of the width.
+      setHtml(id, own.length > 1 ? `<div class="nr-columns">${own.map((c) => c.html).join("")}</div>` : own[0].html);
+    } else {
+      setHtml(id, renderStationTabs(id, own.map((c) => ({ name: c.st.name, html: c.html }))));
+    }
+    fillFlapSlots(document.getElementById(id));
+  });
 }

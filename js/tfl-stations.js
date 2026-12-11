@@ -1,5 +1,6 @@
 import { CONFIG, LINE_STYLES, tflAuthQuery } from "./config.js";
 import { setHtml, renderMutedRow, formatMinutesUntil } from "./dom.js";
+import { renderStationTabs, bindStationTabs } from "./station-tabs.js";
 
 function getLineStyle(lineId) {
   return LINE_STYLES[lineId] || {
@@ -203,7 +204,7 @@ function renderCombined(st, arrivals, statusByLine) {
     </div>`;
 }
 
-// The Line Status tab (on the Transport card, E7 and W1): every TfL line. Disrupted lines come first, full width with the reason
+// The TfL Status tab (on the Transport card, E7 and W1): every TfL line. Disrupted lines come first, full width with the reason
 // (severe before delays, then TfL's order: tube, then the other modes). Lines running normally
 // follow in two columns.
 const MODE_ORDER = ["tube", "elizabeth-line", "dlr", "overground", "tram", "cable-car"];
@@ -245,40 +246,9 @@ function renderLineStatus(lines) {
     </div>`;
 }
 
-// One tab per station in each area; the board shows the selected station. The choice is kept
-// across refreshes, which redraw the tabs every minute.
+// Tube stations, one tab per station in each area.
 const AREA_PANELS = { home: "stationsHome", work: "stationsWork" };
-const selectedStation = { home: null, work: null };
-
-function renderStationTabs(area, stations) {
-  const names = stations.map((s) => s.st.name);
-  const selected = names.includes(selectedStation[area]) ? selectedStation[area] : names[0];
-  const tabs = names
-    .map((name) => {
-      const active = name === selected;
-      return `<button class="tab${active ? " is-active" : ""}" role="tab" aria-selected="${active}" data-station="${name}">${name}</button>`;
-    })
-    .join("");
-  const panels = stations
-    .map(({ st, html }) => `<div class="station-panel" data-station="${st.name}"${st.name === selected ? "" : " hidden"}>${html}</div>`)
-    .join("");
-  return `<div class="tabs station-tabs" role="tablist" aria-label="Stations">${tabs}</div>${panels}`;
-}
-
-Object.entries(AREA_PANELS).forEach(([area, id]) => {
-  const el = document.getElementById(id);
-  el.addEventListener("click", (e) => {
-    const tab = e.target.closest(".station-tabs .tab");
-    if (!tab) return;
-    selectedStation[area] = tab.dataset.station;
-    el.querySelectorAll(".station-tabs .tab").forEach((t) => {
-      const active = t === tab;
-      t.classList.toggle("is-active", active);
-      t.setAttribute("aria-selected", String(active));
-    });
-    el.querySelectorAll(".station-panel").forEach((p) => (p.hidden = p.dataset.station !== tab.dataset.station));
-  });
-});
+Object.values(AREA_PANELS).forEach(bindStationTabs);
 
 export async function updateStations() {
   try {
@@ -299,7 +269,7 @@ export async function updateStations() {
     setHtml("clippersWork", clippers("work"));
     Object.entries(AREA_PANELS).forEach(([area, id]) => {
       const stations = rendered.filter((r) => r.area === area && !r.st.clippers);
-      setHtml(id, stations.length ? renderStationTabs(area, stations) : renderMutedRow("No stations configured"));
+      setHtml(id, stations.length ? renderStationTabs(id, stations.map((r) => ({ name: r.st.name, html: r.html }))) : renderMutedRow("No stations configured"));
     });
   } catch (err) {
     const msg = renderMutedRow(`Station feed error: ${err.message}`);
@@ -326,7 +296,7 @@ export function initStationTabs() {
       if (bar.hasAttribute("data-switches-area")) {
         // data-area can list several areas, e.g. "home work" for the Clippers tab.
         document.querySelectorAll("[data-area]").forEach((el) => (el.hidden = !el.dataset.area.split(" ").includes(name)));
-        // A mode tab that doesn't exist in this area (Line Status and Clippers on TN17) falls back to that bar's first tab.
+        // A mode tab that doesn't exist in this area (Tube, TfL Status and Clippers on TN17) falls back to that bar's first tab.
         document.querySelectorAll(".tabs .tab.is-active[hidden]").forEach((t) => t.closest(".tabs").querySelector(".tab:not([hidden])").click());
       }
     };

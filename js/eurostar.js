@@ -59,7 +59,7 @@ export async function updateEurostar() {
       `<div class="station-card">
         <div class="station-top">
           <strong>${name}</strong>
-          <div class="station-lines"><span class="tfl-line-badge" style="background:${EUROSTAR_YELLOW};color:#0b0f17;">Eurostar</span></div>
+          <div class="station-badges"><span class="tfl-line-badge" style="background:${EUROSTAR_YELLOW};color:#0b0f17;">Eurostar</span></div>
         </div>
         <div class="station-deps work-dirs">
           ${renderColumn("es|departures", "Departures", data.departures || [], "To", "DEPARTED")}

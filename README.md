@@ -2,7 +2,8 @@
 
 `npm start` (loads `.env`, needed for TN17 trains, Eurostar and Tidal). `node server.js` also works, without those.
 
-Open on given tabs with a hash, e.g. `http://localhost:8686/#tn17`, `#bus`, `#tn17,bus` or `#work,clippers`.
+Open on given tabs with a hash, e.g. `http://localhost:8686/#tn17`, `#bus`, `#tn17,bus` or `#work,rail`
+(tabs: tube, status, rail, clippers, bus, eurostar).
 
 ## Flights Overhead
 
@@ -26,29 +27,39 @@ Under Flights Overhead: albums from the Tidal New Release Mix, with artwork, 8 p
 one-time sign-in at `/tidal/login`. With E7 selected, clicking an album plays it on the Office Sonos;
 otherwise it opens in the Tidal app.
 
-## Transport (Train / Line Status / Clippers / Bus / Eurostar tabs)
+## Transport (Tube / TfL Status / National Rail / Clippers / Bus / Eurostar tabs)
 
 Trains, line status, boats, buses and Eurostar share one card, switched with its tabs.
-The tabs above the right-hand panel pick the area (E7, W1 or TN17).
+The tabs above the right-hand panel pick the area (E7, W1 or TN17). TN17 only has National Rail, Bus
+and Eurostar.
 
-### Train
+### Tube
 
-- **E7** and **W1**: TfL stations, one tab per station. Each line has its own card with its status,
-  and its two directions side by side on dot-matrix panels like Underground platform displays:
-  - E7: Forest Gate, Stratford, Upton Park, Woodgrange Park
-  - W1: Tottenham Court Road, Oxford Circus
-- **TN17**: Staplehurst to London (All) and London (All) to Staplehurst, from National Rail, on
-  split-flap boards. The London side merges Charing Cross and Cannon Street, showing each train once.
-  Needs a free key: register at [Rail Data Marketplace](https://raildata.org.uk), subscribe to
-  "Live Departure Board", then copy `.env.example` to `.env` and set `RDM_API_KEY`. The key stays
-  on the server.
+E7 and W1: TfL stations, one tab per station. Each line has its own card with its status, and its
+two directions side by side on dot-matrix panels like Underground platform displays:
 
-Stations are in `js/config.js` (`stations` and `nationalRailStations`).
+- E7: Forest Gate, Stratford, Upton Park, Woodgrange Park
+- W1: Tottenham Court Road, Oxford Circus
 
-### Line Status
+### TfL Status
 
-E7 and W1 only. Every TfL line: tube, Elizabeth line, DLR, Overground, Tram and Cable Car.
+E7 and W1. Every TfL line: tube, Elizabeth line, DLR, Overground, Tram and Cable Car.
 Disrupted lines come first, with TfL's reason; lines with a good service follow in two columns.
+
+### National Rail
+
+Departure boards from National Rail, on split-flap boards:
+
+- **E7**: Stratford and Stratford International, one tab each.
+- **W1**: Charing Cross, Waterloo, Euston, King's Cross, St Pancras and Paddington, one tab each.
+- **TN17**: Staplehurst to London (All) and London (All) to Staplehurst, side by side. The London
+  side merges Charing Cross and Cannon Street, showing each train once.
+
+Needs a free key: register at [Rail Data Marketplace](https://raildata.org.uk), subscribe to
+"Live Departure Board", then copy `.env.example` to `.env` and set `RDM_API_KEY`. The key stays
+on the server.
+
+Stations are in `js/config.js` (`stations` for Tube, `nationalRailStations` for National Rail).
 
 ### Clippers
 
