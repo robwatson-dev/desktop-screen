@@ -2,14 +2,22 @@
 
 `npm start` (loads `.env`, needed for TN17 trains, Eurostar and Tidal). `node server.js` also works, without those.
 
-Open on given tabs with a hash, e.g. `http://localhost:8686/#tn17`, `#bus` or `#tn17,bus`.
+Open on given tabs with a hash, e.g. `http://localhost:8686/#tn17`, `#bus`, `#tn17,bus` or `#work,clippers`.
 
 ## Flights Overhead
 
-Shows the 12 flights nearest central London, at any height and including helicopters and light aircraft, from OpenSky (`/api/flights`) with
-routes from adsbdb (`/api/routes`): where each is from and going to, and whether it's arriving at or
-departing from a London airport, or just passing over. Shown on a split-flap board: each
-character is a tile that flips through the letters to its new value when a flight changes.
+Shows the 12 flights nearest the selected area, at any height and including helicopters and light
+aircraft: London for E7 and W1, around Cranbrook for TN17 (`flightAreas` in `js/config.js`). One
+OpenSky call (`/api/flights`) covers both areas. Routes come from adsbdb (`/api/routes`): where each
+flight is from and going to, and whether it's arriving at or departing from a London airport, or just
+passing over. adsbdb stores one route per callsign and airlines reuse callsigns, so a route that
+doesn't pass anywhere near the aircraft is left blank rather than shown wrong.
+
+Shown on a split-flap board: each character is a tile that flips through the letters to its new
+value. Each flight keeps its row while it's on the board, so a refresh only flips the height and
+speed. A row only changes completely when its flight leaves and a new one takes its place. Heathrow
+and Gatwick are blue, London City green; police, air ambulance and military aircraft get blue, red
+and green letters.
 
 ## New Releases
 
@@ -18,12 +26,15 @@ Under Flights Overhead: albums from the Tidal New Release Mix, with artwork, 8 p
 one-time sign-in at `/tidal/login`. With E7 selected, clicking an album plays it on the Office Sonos;
 otherwise it opens in the Tidal app.
 
-## Transport (Train / Bus / Eurostar tabs)
+## Transport (Train / Line Status / Clippers / Bus / Eurostar tabs)
 
-Trains, buses and Eurostar share one card, switched with its tabs.
-The tabs above the right-hand panel pick the area:
+Trains, line status, boats, buses and Eurostar share one card, switched with its tabs.
+The tabs above the right-hand panel pick the area (E7, W1 or TN17).
 
-- **E7** and **W1**: TfL stations, split by direction:
+### Train
+
+- **E7** and **W1**: TfL stations, one tab per station. Each line has its own card with its status,
+  and its two directions side by side on dot-matrix panels like Underground platform displays:
   - E7: Forest Gate, Stratford, Upton Park, Woodgrange Park
   - W1: Tottenham Court Road, Oxford Circus
 - **TN17**: Staplehurst to London (All) and London (All) to Staplehurst, from National Rail, on
@@ -34,23 +45,36 @@ The tabs above the right-hand panel pick the area:
 
 Stations are in `js/config.js` (`stations` and `nationalRailStations`).
 
-## Eurostar
+### Line Status
+
+E7 and W1 only. Every TfL line: tube, Elizabeth line, DLR, Overground, Tram and Cable Car.
+Disrupted lines come first, with TfL's reason; lines with a good service follow in two columns.
+
+### Clippers
+
+E7 and W1 only. Uber Boat by Thames Clippers departures, live from TfL:
+
+- **E7**: Barking Riverside Pier, westbound only (it's the end of RB1).
+- **W1**: Embankment Pier, RB1 and RB6, eastbound and westbound.
+
+### Bus
+
+The Bus tab follows the E7 / W1 / TN17 tabs (stops are in `busStops` in `js/config.js`). Every stop is
+a full-width list, from bustimes.org (`/api/bus-departures`, 1 min cache): live times when the bus is
+tracked, otherwise the timetable, marked "sched". bustimes.org has no official departures API, so
+this reads its stop page and could break if that page changes.
+
+- **E7**: Green St and St Dunstan's Rd. bustimes has no live tracking for these, so they show the
+  timetable. Set a stop's `source` to `"tfl"` for TfL live times instead.
+- **W1**: none yet.
+- **TN17**: route 5 towards Maidstone from Cranbrook, opp Congregational Church.
+
+### Eurostar
 
 Departures and arrivals at St Pancras International on split-flap boards, from the
 [Realtime Trains API](https://api-portal.rtt.io) (free for personal use). Set `RTT_TOKEN` in `.env`.
 The free limit is 1,000 calls a day, so one call is made at most every 3 minutes (about 480 a day).
 Built from the API's published spec and tested with mock data; not yet checked against the live API.
-
-## Bus departures
-
-The Bus tab follows the E7 / W1 / TN17 tabs (stops are in `busStops` in `js/config.js`):
-
-- **E7**: Green St and St Dunstan's Rd, TfL live times.
-- **W1**: none yet.
-- **TN17**: route 5 towards Maidstone from Cranbrook, opp Congregational Church, via
-  bustimes.org (`/api/bus-departures`, 1 min cache). Live times when the bus is tracked,
-  otherwise the timetable, marked "sched". bustimes.org has no official departures API, so
-  this reads its stop page and could break if that page changes.
 
 ## Right-hand panel
 

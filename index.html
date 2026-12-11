@@ -36,7 +36,8 @@
         <span class="card-title">Transport</span>
         <div class="tabs" role="tablist" aria-label="Transport mode">
           <button class="tab is-active" role="tab" aria-selected="true" aria-controls="modeTrain" data-tab="train">Train</button>
-          <!-- Clippers is E7 and W1 only: the area tabs hide it on TN17 -->
+          <!-- Line Status and Clippers are E7 and W1 only: the area tabs hide them on TN17 -->
+          <button class="tab" role="tab" aria-selected="false" aria-controls="modeStatus" data-tab="status" data-area="home work">Line Status</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="modeClippers" data-tab="clippers" data-area="home work">Clippers</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="modeBus" data-tab="bus">Bus</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="modeEurostar" data-tab="eurostar">Eurostar</button>
@@ -47,6 +48,11 @@
         <div class="list tab-panel" id="stationsHome" role="tabpanel" data-area="home"></div>
         <div class="list tab-panel" id="stationsWork" role="tabpanel" data-area="work" hidden></div>
         <div class="list tab-panel" id="stationsTn17" role="tabpanel" data-area="tn17" hidden></div>
+      </div>
+
+      <!-- Every TfL line's status: the same on E7 and W1 -->
+      <div class="tab-panel" id="modeStatus" role="tabpanel" hidden>
+        <div id="lineStatusBoard"></div>
       </div>
 
       <!-- Uber Boat (Thames Clippers): Barking Riverside Pier on E7, Embankment Pier on W1 -->

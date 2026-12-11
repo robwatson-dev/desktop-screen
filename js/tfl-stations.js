@@ -203,10 +203,9 @@ function renderCombined(st, arrivals, statusByLine) {
     </div>`;
 }
 
-// The Line Status tab: every TfL line. Disrupted lines come first, full width with the reason
+// The Line Status tab (on the Transport card, E7 and W1): every TfL line. Disrupted lines come first, full width with the reason
 // (severe before delays, then TfL's order: tube, then the other modes). Lines running normally
 // follow in two columns.
-const LINE_STATUS_TAB = "Line Status";
 const MODE_ORDER = ["tube", "elizabeth-line", "dlr", "overground", "tram", "cable-car"];
 const DISRUPTION_ORDER = [" is-severe", " is-delayed"];
 
@@ -246,7 +245,7 @@ function renderLineStatus(lines) {
     </div>`;
 }
 
-// One tab per station in each area, plus Line Status; the board shows the selected station. The choice is kept
+// One tab per station in each area; the board shows the selected station. The choice is kept
 // across refreshes, which redraw the tabs every minute.
 const AREA_PANELS = { home: "stationsHome", work: "stationsWork" };
 const selectedStation = { home: null, work: null };
@@ -285,7 +284,7 @@ export async function updateStations() {
   try {
     const lines = await fetchLineStatuses();
     const statusByLine = new Map(lines.map((l) => [l.id, worstStatus(l.lineStatuses)]));
-    const statusPanel = renderLineStatus(lines);
+    setHtml("lineStatusBoard", renderLineStatus(lines));
 
     const rendered = await Promise.all(
       CONFIG.stations.map(async (st) => ({
@@ -300,12 +299,13 @@ export async function updateStations() {
     setHtml("clippersWork", clippers("work"));
     Object.entries(AREA_PANELS).forEach(([area, id]) => {
       const stations = rendered.filter((r) => r.area === area && !r.st.clippers);
-      setHtml(id, renderStationTabs(area, [...stations, { st: { name: LINE_STATUS_TAB }, html: statusPanel }]));
+      setHtml(id, stations.length ? renderStationTabs(area, stations) : renderMutedRow("No stations configured"));
     });
   } catch (err) {
     const msg = renderMutedRow(`Station feed error: ${err.message}`);
     setHtml("stationsHome", msg);
     setHtml("stationsWork", msg);
+    setHtml("lineStatusBoard", msg);
   }
 }
 
@@ -326,7 +326,7 @@ export function initStationTabs() {
       if (bar.hasAttribute("data-switches-area")) {
         // data-area can list several areas, e.g. "home work" for the Clippers tab.
         document.querySelectorAll("[data-area]").forEach((el) => (el.hidden = !el.dataset.area.split(" ").includes(name)));
-        // A mode tab that doesn't exist in this area (Clippers on TN17) falls back to that bar's first tab.
+        // A mode tab that doesn't exist in this area (Line Status and Clippers on TN17) falls back to that bar's first tab.
         document.querySelectorAll(".tabs .tab.is-active[hidden]").forEach((t) => t.closest(".tabs").querySelector(".tab:not([hidden])").click());
       }
     };
