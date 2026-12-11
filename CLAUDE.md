@@ -31,6 +31,10 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, new
   - `tfl-stations.js` holds `initStationTabs`, which drives every `.tabs[role=tablist]`. The sidebar area bar (`data-switches-area`) toggles every `[data-area]` element (E7 = home, W1 = work, TN17). This file also holds `lineBadge()`.
   - `dom.js` has the delay helpers: `DELAY_THRESHOLD_MIN = 2`, `delayTag`, `minutesLate`, `minutesUntil`.
 - **Layout** lives in `css/styles.css`. The grid has flights and new releases on the left and the transport card on the right, with a fixed sidebar on the right. Spacing comes from `--panel-gap` (28px). There's no bottom ticker any more, so the page and sidebar run to the bottom of the screen.
+  - The E7 / W1 / TN17 tabs are their own `.area-bar` at the top of `index.html`. On desktop (1280px and wider) it's fixed above the sidebar.
+  - Below 1280px the area bar is sticky at the top of the screen and the sidebar becomes a normal block under the cards (`.sidebar-body` 900px tall, since the panels are stacked). Two columns from 1000px, one column below. Under 600px the direction columns, the TN17 boards and New Releases stack.
+  - The flights board switches to a compact layout (Flight, From, To, Status, with airport codes) when it's under 620px wide (`COMPACT_BELOW_PX` in `flights.js`), and rebuilds when it crosses that width.
+  - To check other sizes, screenshot over the DevTools protocol with `Emulation.setDeviceMetricsOverride` (e.g. 1180×820 iPad landscape, 820×1180 portrait, 390×844 phone).
 
 ## Panels (what's been built)
 

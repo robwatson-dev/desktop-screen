@@ -17,9 +17,9 @@ const LONDON_AIRPORTS = {
 };
 
 const SAMPLE_FLIGHTS = [
-  { cs: "BAW432", from: "Madrid", to: "Heathrow", toCode: "LHR", alt: "3,450", spd: "165", status: "ARRIVING" },
-  { cs: "CFE8462", from: "London City", fromCode: "LCY", to: "Edinburgh", alt: "1,900", spd: "150", status: "DEPARTED" },
-  { cs: "UAL15", from: "Newark", to: "Frankfurt", alt: "36,000", spd: "480", status: "OVERHEAD" }
+  { cs: "BAW432", from: "Madrid", fromCode: "MAD", to: "Heathrow", toCode: "LHR", alt: "3,450", spd: "165", status: "ARRIVING" },
+  { cs: "CFE8462", from: "London City", fromCode: "LCY", to: "Edinburgh", toCode: "EDI", alt: "1,900", spd: "150", status: "DEPARTED" },
+  { cs: "UAL15", from: "Newark", fromCode: "EWR", to: "Frankfurt", toCode: "FRA", alt: "36,000", spd: "480", status: "OVERHEAD" }
 ];
 
 function distanceKm(lat1, lon1, lat2, lon2) {
@@ -85,14 +85,28 @@ const HIGHLIGHTS = [
 // Heathrow and London City keep their colours wherever they appear.
 const airportClass = (code) => (code === "LHR" || code === "LCY" ? `fb-${code.toLowerCase()}` : "");
 
-let board = null;
-let noteEl = null;
+// On a narrow board (iPad portrait, phones) the full layout's tiles get too small to read, so it
+// switches to Flight, From, To and Status, with airport codes in place of names.
+const COMPACT_BELOW_PX = 620;
+const COMPACT_FIELDS = [
+  { key: "flight", label: "Flight", width: 8 },
+  { key: "from", label: "From", width: 3 },
+  { key: "to", label: "To", width: 3 },
+  { key: "status", label: "Status", width: 8 }
+];
 
-// Built once: later updates only flip the tiles whose characters change.
+let board = null;
+let boardCompact = null;
+let noteEl = null;
+let last = { flights: [], note: "" };
+
+// Built once per layout: later updates only flip the tiles whose characters change.
 function getBoard() {
-  if (!board) {
-    const container = document.getElementById("flightsList");
-    board = createSplitFlapBoard(container, { rows: MAX_ROWS, fields: FIELDS });
+  const container = document.getElementById("flightsList");
+  const compact = container.clientWidth < COMPACT_BELOW_PX;
+  if (!board || compact !== boardCompact) {
+    board = createSplitFlapBoard(container, { rows: MAX_ROWS, fields: compact ? COMPACT_FIELDS : FIELDS });
+    boardCompact = compact;
     noteEl = document.createElement("div");
     noteEl.className = "fb-note";
     container.append(noteEl);
@@ -100,10 +114,27 @@ function getBoard() {
   return board;
 }
 
+// Rebuild in the other layout when the board is resized across the breakpoint.
+const flightsEl = document.getElementById("flightsList");
+if (flightsEl && "ResizeObserver" in window) {
+  new ResizeObserver(() => {
+    if (board && (flightsEl.clientWidth < COMPACT_BELOW_PX) !== boardCompact) showFlights(last.flights, last.note);
+  }).observe(flightsEl);
+}
+
 function showFlights(flights, note = "") {
-  getBoard().setRows(
+  last = { flights, note };
+  getBoard();
+  board.setRows(
     flights.map((f) => ({
-      values: { flight: f.cs, from: f.from, to: f.to, alt: f.alt, spd: f.spd, status: f.status },
+      values: {
+        flight: f.cs,
+        from: boardCompact ? f.fromCode || "" : f.from,
+        to: boardCompact ? f.toCode || "" : f.to,
+        alt: f.alt,
+        spd: f.spd,
+        status: f.status
+      },
       classes: { from: airportClass(f.fromCode), to: airportClass(f.toCode), status: STATUS_CLASS[f.status] },
       rowClass: f.rowClass
     }))
