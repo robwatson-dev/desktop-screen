@@ -9,7 +9,17 @@ export const LINE_STYLES = {
   victoria: { name: "Victoria", bg: "#0098d4", fg: "#ffffff" },
   suffragette: { name: "Suffragette", bg: "#5bbd72", fg: "#0b0f17" },
   mildmay: { name: "Mildmay", bg: "#437ec1", fg: "#ffffff" },
-  dlr: { name: "DLR", bg: "#00afad", fg: "#0b0f17" }
+  dlr: { name: "DLR", bg: "#00afad", fg: "#0b0f17" },
+  circle: { name: "Circle", bg: "#ffd300", fg: "#0b0f17" },
+  metropolitan: { name: "Metropolitan", bg: "#9b0056", fg: "#ffffff" },
+  piccadilly: { name: "Piccadilly", bg: "#0019a8", fg: "#ffffff" },
+  "waterloo-city": { name: "W&C", bg: "#93ceba", fg: "#0b0f17" },
+  liberty: { name: "Liberty", bg: "#61686b", fg: "#ffffff" },
+  lioness: { name: "Lioness", bg: "#faa61a", fg: "#0b0f17" },
+  weaver: { name: "Weaver", bg: "#823a62", fg: "#ffffff" },
+  windrush: { name: "Windrush", bg: "#ed1b00", fg: "#ffffff" },
+  tram: { name: "Tram", bg: "#5fb526", fg: "#0b0f17" },
+  "london-cable-car": { name: "Cable Car", bg: "#dc241f", fg: "#ffffff" }
 };
 
 const DEFAULT_CONFIG = {
@@ -49,8 +59,9 @@ const DEFAULT_CONFIG = {
       routes: ["5"]
     }
   ],
-  // tab: "home" splits each station Westbound | Eastbound; "work" splits every line by direction.
-  // limit: trains shown per direction (default 4).
+  // tab: which area the station shows under ("home" = E7, "work" = W1). Each station is a tab there,
+  // with every line split into its two directions.
+  // limit: trains shown per line per direction (default 3).
   // terminatingBound: direction trains that terminate here leave in (Jubilee/Mildmay at Stratford).
   stations: [
     { name: "Forest Gate", tab: "home", naptanIds: ["910GFRSTGT"], modes: ["elizabeth"] },
@@ -59,8 +70,7 @@ const DEFAULT_CONFIG = {
       tab: "home",
       naptanIds: ["940GZZLUSTD", "910GSTFD", "940GZZDLSTD"],
       modes: ["central", "jubilee", "elizabeth", "mildmay", "dlr"],
-      terminatingBound: "Westbound",
-      limit: 8
+      terminatingBound: "Westbound"
     },
     { name: "Upton Park", tab: "home", naptanIds: ["940GZZLUUPK"], modes: ["district", "hammersmith-city"] },
     { name: "Woodgrange Park", tab: "home", naptanIds: ["910GWDGRNPK"], modes: ["suffragette"], limit: 2 },

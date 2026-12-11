@@ -10,29 +10,13 @@ function getLineStyle(lineId) {
   };
 }
 
-function formatClockDeparture(expectedArrivalIso, fallbackSeconds) {
-  if (expectedArrivalIso) {
-    const dt = new Date(expectedArrivalIso);
-    if (!Number.isNaN(dt.getTime())) {
-      return dt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    }
-  }
-  if (typeof fallbackSeconds === "number") {
-    const dt = new Date(Date.now() + fallbackSeconds * 1000);
-    return dt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  }
-  return "--:--";
-}
-
+// Every TfL rail line (tube, DLR, Elizabeth line, Overground, Tram, Cable Car) with its status.
 async function fetchLineStatuses() {
   const res = await fetch(
-    `https://api.tfl.gov.uk/Line/Mode/tube,overground,dlr,elizabeth-line/Status${tflAuthQuery()}`
+    `https://api.tfl.gov.uk/Line/Mode/tube,dlr,elizabeth-line,overground,tram,cable-car/Status${tflAuthQuery()}`
   );
   if (!res.ok) throw new Error(`Status HTTP ${res.status}`);
-  const lines = await res.json();
-  return new Map(
-    lines.map((l) => [l.id, l.lineStatuses?.[0]?.statusSeverityDescription || "Good Service"])
-  );
+  return res.json();
 }
 
 async function fetchStationArrivals(naptanIds = []) {
@@ -69,12 +53,19 @@ async function fetchStationArrivals(naptanIds = []) {
 
 // TfL statuses that mean the line isn't running normally. "Severe" ones show red, the rest amber.
 // "Good Service", "No Issues" and "Service Closed" (the normal overnight state) are not highlighted.
-const SEVERE_STATUS = /severe|suspended|closure|closed for|not running/i;
+const SEVERE_STATUS = /severe|suspended|closure|closed for|not running|no service/i;
 const NORMAL_STATUS = /^(good service|no issues|service closed)$/i;
 
 function statusClass(status) {
   if (!status || NORMAL_STATUS.test(status)) return "";
   return SEVERE_STATUS.test(status) ? " is-severe" : " is-delayed";
+}
+
+// A line can have several statuses at once (e.g. Minor Delays and Severe Delays on different
+// stretches). Colours follow the worst of them.
+function worstStatus(statuses = []) {
+  const names = statuses.map((st) => st.statusSeverityDescription).filter(Boolean);
+  return names.find((n) => statusClass(n) === " is-severe") || names.find((n) => statusClass(n)) || names[0] || "Good Service";
 }
 
 // One line's badge: the line name on its line colour. When the line is disrupted, the status is
@@ -90,10 +81,6 @@ function lineBadge(lineId, statusByLine) {
       <span class="lb-name" style="background:${style.bg};color:${style.fg};${borderCss}">${style.name}</span>
       ${cls === " is-good" ? "" : `<span class="lb-status">${status}</span>`}
     </span>`;
-}
-
-function renderLineBadges(modes, statusByLine) {
-  return modes.map((mode) => lineBadge(mode, statusByLine)).join("");
 }
 
 // TfL only puts direction in tube platform names ("Westbound - Platform 3"). Rail lines need
@@ -136,59 +123,31 @@ function cleanDestination(arrival, station) {
   return baseName(dest);
 }
 
+// Each direction is a dot-matrix panel like a Tube platform display: numbered trains, destination
+// and minutes. A small block in the line's colour tells the lines apart where several share a list.
 function renderDepartureList(arrivals, station, limit) {
-  if (!arrivals.length) {
-    return `<div class="muted station-no-deps">No live departure predictions available</div>`;
-  }
-  return arrivals
-    .slice(0, limit)
-    .map((dep) => {
-      const style = getLineStyle(dep.lineId);
-      const minsText = formatMinutesUntil(dep.timeToStation);
-      const exactClock = formatClockDeparture(dep.expectedArrival, dep.timeToStation);
-      return `
-        <div class="dep-item">
-          <span class="dep-dot" style="background:${style.bg};"></span>
-          <span class="dep-dest">${cleanDestination(dep, station)}</span>
-          <span class="dep-time">${minsText} <span class="muted">(${exactClock})</span></span>
-        </div>`;
-    })
-    .join("");
+  const rows = arrivals.slice(0, limit).map((dep, i) => {
+    const style = getLineStyle(dep.lineId);
+    // Near-black lines (Northern) get their outline colour so the block shows on the black panel.
+    const outline = style.border ? `box-shadow: inset 0 0 0 1px ${style.border};` : "";
+    return `
+      <div class="dmx-row">
+        <span class="dmx-n">${i + 1}</span>
+        <span class="dmx-line" style="background:${style.bg};${outline}"></span>
+        <span class="dmx-dest">${cleanDestination(dep, station)}</span>
+        <span class="dmx-time">${formatMinutesUntil(dep.timeToStation)}</span>
+      </div>`;
+  });
+  return `<div class="dmx">${rows.join("") || `<div class="dmx-empty">No trains</div>`}</div>`;
 }
 
-function renderStationHeader(st, statusByLine) {
-  return `
-    <div class="station-top">
-      <strong>${st.name}</strong>
-      <div class="station-lines">${renderLineBadges(st.modes, statusByLine)}</div>
-    </div>`;
-}
-
-// Home: one card per station, all lines together, split Westbound | Eastbound.
-function renderHomeStation(st, arrivals, statusByLine) {
-  const cols = ["Westbound", "Eastbound"]
-    .map(
-      (bound) => `
-        <div class="dir-col">
-          <div class="dir-heading">${bound}</div>
-          ${renderDepartureList(arrivals.filter((a) => directionOf(a, st) === bound), st, st.limit || 4)}
-        </div>`
-    )
-    .join("");
-  return `
-    <div class="station-card">
-      ${renderStationHeader(st, statusByLine)}
-      <div class="station-deps work-dirs">${cols}</div>
-    </div>`;
-}
-
-// Work: each line split into its two directions, side by side.
+// Each line split into its two directions, side by side.
 const DIRECTION_PAIRS = [
   ["Northbound", "Southbound"],
   ["Eastbound", "Westbound"]
 ];
 
-function renderWorkStation(st, arrivals, statusByLine) {
+function renderStation(st, arrivals, statusByLine) {
   const lines = st.modes.map((lineId) => {
     const lineArrivals = arrivals.filter((a) => a.lineId === lineId);
     const bounds = lineArrivals.map((a) => directionOf(a, st));
@@ -198,7 +157,7 @@ function renderWorkStation(st, arrivals, statusByLine) {
         (bound) => `
           <div class="dir-col">
             <div class="dir-heading">${bound}</div>
-            ${renderDepartureList(lineArrivals.filter((a) => directionOf(a, st) === bound), st, 3)}
+            ${renderDepartureList(lineArrivals.filter((a) => directionOf(a, st) === bound), st, st.limit || 3)}
           </div>`
       )
       .join("");
@@ -212,28 +171,104 @@ function renderWorkStation(st, arrivals, statusByLine) {
       </div>`;
   });
 
-  return `<div class="work-station-name"><strong>${st.name}</strong></div>${lines.join("")}`;
+  return lines.join("");
 }
+
+// The Line Status tab: every TfL line. Disrupted lines come first, full width with the reason
+// (severe before delays, then TfL's order: tube, then the other modes). Lines running normally
+// follow in two columns.
+const LINE_STATUS_TAB = "Line Status";
+const MODE_ORDER = ["tube", "elizabeth-line", "dlr", "overground", "tram", "cable-car"];
+const DISRUPTION_ORDER = [" is-severe", " is-delayed"];
+
+function lineStatusRow(line, cls) {
+  const style = getLineStyle(line.id);
+  const statuses = line.lineStatuses || [];
+  const text = [...new Set(statuses.map((st) => st.statusSeverityDescription))].join(", ") || "Good Service";
+  // Reasons start with the line's name ("Central Line: Severe delays..."), which the badge already shows.
+  const reasons = cls
+    ? [...new Set(statuses.map((st) => st.reason).filter(Boolean))].map((r) => r.replace(/^[^:]{1,40}:\s*/, ""))
+    : [];
+  const outline = style.border ? `box-shadow: inset 0 0 0 1px ${style.border};` : "";
+  return `
+    <div class="ls-row${cls}">
+      <span class="ls-name" style="background:${style.bg};color:${style.fg};${outline}">${style.name}</span>
+      <div class="ls-body">
+        <span class="ls-status">${text}</span>
+        ${reasons.map((r) => `<div class="ls-reason">${r}</div>`).join("")}
+      </div>
+    </div>`;
+}
+
+function renderLineStatus(lines) {
+  const rows = [...lines]
+    .sort((a, b) => MODE_ORDER.indexOf(a.modeName) - MODE_ORDER.indexOf(b.modeName))
+    .map((line) => ({ line, cls: statusClass(worstStatus(line.lineStatuses)) }));
+  const disrupted = rows
+    .filter((r) => r.cls)
+    .sort((a, b) => DISRUPTION_ORDER.indexOf(a.cls) - DISRUPTION_ORDER.indexOf(b.cls));
+  const normal = rows.filter((r) => !r.cls);
+  const list = (items) => items.map((r) => lineStatusRow(r.line, r.cls)).join("");
+  return `
+    <div class="line-status">
+      ${disrupted.length ? `<div class="ls-disrupted">${list(disrupted)}</div>` : ""}
+      ${normal.length ? `<div class="ls-normal">${list(normal)}</div>` : ""}
+    </div>`;
+}
+
+// One tab per station in each area, plus Line Status; the board shows the selected station. The choice is kept
+// across refreshes, which redraw the tabs every minute.
+const AREA_PANELS = { home: "stationsHome", work: "stationsWork" };
+const selectedStation = { home: null, work: null };
+
+function renderStationTabs(area, stations) {
+  const names = stations.map((s) => s.st.name);
+  const selected = names.includes(selectedStation[area]) ? selectedStation[area] : names[0];
+  const tabs = names
+    .map((name) => {
+      const active = name === selected;
+      return `<button class="tab${active ? " is-active" : ""}" role="tab" aria-selected="${active}" data-station="${name}">${name}</button>`;
+    })
+    .join("");
+  const panels = stations
+    .map(({ st, html }) => `<div class="station-panel" data-station="${st.name}"${st.name === selected ? "" : " hidden"}>${html}</div>`)
+    .join("");
+  return `<div class="tabs station-tabs" role="tablist" aria-label="Stations">${tabs}</div>${panels}`;
+}
+
+Object.entries(AREA_PANELS).forEach(([area, id]) => {
+  const el = document.getElementById(id);
+  el.addEventListener("click", (e) => {
+    const tab = e.target.closest(".station-tabs .tab");
+    if (!tab) return;
+    selectedStation[area] = tab.dataset.station;
+    el.querySelectorAll(".station-tabs .tab").forEach((t) => {
+      const active = t === tab;
+      t.classList.toggle("is-active", active);
+      t.setAttribute("aria-selected", String(active));
+    });
+    el.querySelectorAll(".station-panel").forEach((p) => (p.hidden = p.dataset.station !== tab.dataset.station));
+  });
+});
 
 export async function updateStations() {
   try {
-    const statusByLine = await fetchLineStatuses();
+    const lines = await fetchLineStatuses();
+    const statusByLine = new Map(lines.map((l) => [l.id, worstStatus(l.lineStatuses)]));
+    const statusPanel = renderLineStatus(lines);
 
     const rendered = await Promise.all(
-      CONFIG.stations.map(async (st) => {
-        const arrivals = await fetchStationArrivals(st.naptanIds);
-        const tab = st.tab === "work" ? "work" : "home";
-        const html =
-          tab === "work"
-            ? renderWorkStation(st, arrivals, statusByLine)
-            : renderHomeStation(st, arrivals, statusByLine);
-        return { tab, html };
-      })
+      CONFIG.stations.map(async (st) => ({
+        st,
+        area: st.tab === "work" ? "work" : "home",
+        html: renderStation(st, await fetchStationArrivals(st.naptanIds), statusByLine)
+      }))
     );
 
-    const byTab = (tab) => rendered.filter((r) => r.tab === tab).map((r) => r.html).join("");
-    setHtml("stationsHome", byTab("home") || renderMutedRow("No home stations configured"));
-    setHtml("stationsWork", byTab("work") || renderMutedRow("No work stations configured"));
+    Object.entries(AREA_PANELS).forEach(([area, id]) => {
+      const stations = rendered.filter((r) => r.area === area);
+      setHtml(id, renderStationTabs(area, [...stations, { st: { name: LINE_STATUS_TAB }, html: statusPanel }]));
+    });
   } catch (err) {
     const msg = renderMutedRow(`Station feed error: ${err.message}`);
     setHtml("stationsHome", msg);
