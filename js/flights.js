@@ -153,7 +153,8 @@ SMALL_SCREEN.addEventListener("change", relayout);
 function showFlights(flights, note = "") {
   last = { flights, note };
   getBoard().setRows(
-    flights.map((f) => ({
+    // A null leaves that row blank.
+    flights.map((f) => f && ({
       values: {
         flight: f.cs,
         from: boardCompact ? f.fromCode || "" : f.from,
@@ -186,6 +187,9 @@ export async function updateFlights() {
 }
 
 let renderSeq = 0;
+let slots = []; // aircraft (icao24) shown in each row, in board order
+let slotsArea = null;
+const described = new Map(); // icao24 -> { cs, from, to, status, ... } fixed while it's on the board
 
 async function renderArea() {
   const area = currentArea();
@@ -224,15 +228,45 @@ async function renderArea() {
     return;
   }
 
-  const routes = await fetchRoutes(nearest.map((f) => f.callsign));
+  // Look up routes only for flights the board hasn't described yet.
+  const unknown = nearest.filter((f) => !described.has(f.icao24)).map((f) => f.callsign);
+  const routes = await fetchRoutes(unknown);
   if (seq !== renderSeq) return; // the area changed while routes were loading
+
+  // Each flight keeps its row while it's on the board, so a refresh only flips Feet and Knots.
+  // A row only changes completely when its flight leaves (lands, or moves out of range) and a
+  // new flight takes its place. Switching area starts the board afresh, nearest first.
+  if (slotsArea !== area) {
+    slots = [];
+    slotsArea = area;
+  }
+  const onBoard = new Set(nearest.map((f) => f.icao24));
+  slots = Array.from({ length: MAX_ROWS }, (_, i) => (onBoard.has(slots[i]) ? slots[i] : null));
+  const arrivals = nearest.filter((f) => !slots.includes(f.icao24));
+  slots = slots.map((id) => id ?? arrivals.shift()?.icao24 ?? null);
+
+  // Flight, From, To and Status are fixed when a flight first appears. A route lookup that failed
+  // (missing from the reply, unlike null = unknown route) is tried again next refresh.
+  nearest.forEach((f) => {
+    if (described.has(f.icao24) || !(f.callsign in routes)) return;
+    const route = routes[f.callsign];
+    const highlight = HIGHLIGHTS.find((h) => h.test(f));
+    described.set(f.icao24, {
+      cs: f.callsign,
+      ...describe(plausible(route, f) ? route : null),
+      ...(highlight && { status: highlight.status, rowClass: highlight.rowClass })
+    });
+  });
+  [...described.keys()].forEach((id) => onBoard.has(id) || described.delete(id));
+
+  const byId = new Map(nearest.map((f) => [f.icao24, f]));
   showFlights(
-    nearest.map((f) => {
-      const highlight = HIGHLIGHTS.find((h) => h.test(f));
+    slots.map((id) => {
+      const f = id && byId.get(id);
+      if (!f) return null;
+      const fixed = described.get(id) || { cs: f.callsign, ...describe(null) };
       return {
-        cs: f.callsign,
-        ...describe(plausible(routes[f.callsign], f) ? routes[f.callsign] : null),
-        ...(highlight && { status: highlight.status, rowClass: highlight.rowClass }),
+        ...fixed,
         alt: Math.round(f.altFt).toLocaleString("en-GB"),
         spd: f.spdKt != null ? String(Math.round(f.spdKt)) : "-"
       };
