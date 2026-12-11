@@ -36,18 +36,23 @@ const NR_ROWS_DEFAULT = 8;
 const trainKey = (id) => (id ? id.replace(/[A-Z_]+$/, "") : null);
 
 // Where each area's boards go. TN17's sit side by side (half width); E7 and W1 have one station per
-// tab, full width, so their destinations get more room.
+// tab.
 const AREA_PANELS = { home: "railHome", work: "railWork", tn17: "railTn17" };
 const SIDE_BY_SIDE = new Set(["tn17"]);
 Object.entries(AREA_PANELS).forEach(([area, id]) => SIDE_BY_SIDE.has(area) || bindStationTabs(id));
 
+const londonTime = (iso) =>
+  iso ? new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "--:--";
+
+// Laid out like the Eurostar board: a half-width Departures board of 8 rows, then when it was
+// updated. TN17's boards already sit side by side, so theirs fill their own half.
 function renderStation(st, data) {
   const limit = st.limit || NR_ROWS_DEFAULT;
   // The London (All) board lists trains by the London station they leave from.
   const merged = Array.isArray(st.crs);
   const fields = [
     { key: "time", label: "Time", width: 5 },
-    { key: "place", label: merged ? "From" : "To", width: SIDE_BY_SIDE.has(st.tab) ? 10 : 20 },
+    { key: "place", label: merged ? "From" : "To", width: 10 },
     { key: "expected", label: "Expected", width: 9 }
   ];
   const rows = data.services.slice(0, limit).map((svc) => {
@@ -59,15 +64,15 @@ function renderStation(st, data) {
   });
   const id = `nr|${[].concat(st.crs).join(",")}|${st.filterCrs || ""}`;
   const board = flapSlot(id, { rows: limit, fields }, rows);
-  const deps = data.services.length
-    ? board
-    : `${board}<div class="muted station-no-deps">No departures in the next couple of hours</div>`;
+  const empty = data.services.length ? "" : `<div class="muted station-no-deps">None in the next couple of hours</div>`;
 
   const operators = [...new Set(data.services.map((s) => s.operator).filter(Boolean))];
   const badges = (operators.length ? operators : ["National Rail"])
     .map((op) => `<span class="tfl-line-badge" style="background:${SOUTHEASTERN};color:#ffffff;">${op}</span>`)
     .join("");
   const messages = data.messages.map((msg) => `<div class="nr-message">${msg}</div>`).join("");
+  const updated = `Updated ${londonTime(data.fetchedAt)}${data.stale ? " (National Rail unreachable, showing last board)" : ""}`;
+  const single = SIDE_BY_SIDE.has(st.tab) ? " is-single" : "";
 
   return `
     <div class="station-card">
@@ -76,8 +81,10 @@ function renderStation(st, data) {
         <div class="station-badges">${badges}</div>
       </div>
       ${messages}
-      <div class="dir-heading">${st.heading || "Departures"}</div>
-      <div class="station-deps">${deps}</div>
+      <div class="station-deps work-dirs${single}">
+        <div class="dir-col"><div class="dir-heading">${st.heading || "Departures"}</div>${board}${empty}</div>
+      </div>
+      <div class="muted">${updated}</div>
     </div>`;
 }
 
@@ -121,7 +128,13 @@ async function fetchMergedBoard(st) {
     });
   });
   services.sort((a, b) => sortKey(a) - sortKey(b));
-  return { services, messages: [...new Set(ok.flatMap((b) => b.messages || []))] };
+  return {
+    services,
+    messages: [...new Set(ok.flatMap((b) => b.messages || []))],
+    // The oldest of the boards, so "Updated" never claims to be fresher than it is.
+    fetchedAt: ok.map((b) => b.fetchedAt).filter(Boolean).sort()[0] || null,
+    stale: ok.some((b) => b.stale) || ok.length < boards.length
+  };
 }
 
 export async function updateNationalRail() {

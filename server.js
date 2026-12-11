@@ -510,7 +510,7 @@ async function handleNationalRailApi(reqUrl, res) {
   try {
     const response = await fetch(url, { headers: { "x-apikey": apiKey, accept: "application/json" } });
     if (!response.ok) throw new Error(`National Rail status ${response.status}`);
-    const payload = parseDepartureBoard(await response.json());
+    const payload = { ...parseDepartureBoard(await response.json()), fetchedAt: new Date().toISOString() };
     ldbCache.set(url, { payload, expires: Date.now() + LDB_TTL_MS });
     sendJson(res, 200, payload);
   } catch (err) {

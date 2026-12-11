@@ -35,14 +35,14 @@
       <div class="card-header">
         <span class="card-title">Transport</span>
         <div class="tabs" role="tablist" aria-label="Transport mode">
-          <!-- Tube, TfL Status and Clippers are E7 and W1 only: the area tabs hide them on TN17,
+          <!-- Tube, TfL Status, Clippers and Eurostar are E7 and W1 only: the area tabs hide them on TN17,
                which opens on National Rail -->
           <button class="tab is-active" role="tab" aria-selected="true" aria-controls="modeTube" data-tab="tube" data-area="home work">Tube</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="modeStatus" data-tab="status" data-area="home work">TfL Status</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="modeRail" data-tab="rail">National Rail</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="modeClippers" data-tab="clippers" data-area="home work">Clippers</button>
           <button class="tab" role="tab" aria-selected="false" aria-controls="modeBus" data-tab="bus">Bus</button>
-          <button class="tab" role="tab" aria-selected="false" aria-controls="modeEurostar" data-tab="eurostar">Eurostar</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="modeEurostar" data-tab="eurostar" data-area="home work">Eurostar</button>
         </div>
       </div>
 
@@ -76,7 +76,7 @@
         <div class="tab-panel" id="busesTn17" data-area="tn17" hidden></div>
       </div>
 
-      <!-- Eurostar at St Pancras: the same whichever area is selected -->
+      <!-- Eurostar at St Pancras: the same on E7 and W1 (no Eurostar tab on TN17) -->
       <div class="tab-panel" id="modeEurostar" role="tabpanel" hidden>
         <div id="eurostarBoard"></div>
       </div>

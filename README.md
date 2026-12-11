@@ -30,13 +30,14 @@ otherwise it opens in the Tidal app.
 ## Transport (Tube / TfL Status / National Rail / Clippers / Bus / Eurostar tabs)
 
 Trains, line status, boats, buses and Eurostar share one card, switched with its tabs.
-The tabs above the right-hand panel pick the area (E7, W1 or TN17). TN17 only has National Rail, Bus
-and Eurostar.
+The tabs above the right-hand panel pick the area (E7, W1 or TN17). TN17 only has National Rail and
+Bus.
 
 ### Tube
 
 E7 and W1: TfL stations, one tab per station. Each line has its own card with its status, and its
-two directions side by side on dot-matrix panels like Underground platform displays:
+two directions side by side (E7 Westbound | Eastbound) on dot-matrix panels like Underground platform
+displays:
 
 - E7: Forest Gate, Stratford, Upton Park, Woodgrange Park
 - W1: Tottenham Court Road, Oxford Circus
@@ -48,7 +49,8 @@ Disrupted lines come first, with TfL's reason; lines with a good service follow 
 
 ### National Rail
 
-Departure boards from National Rail, on split-flap boards:
+Departure boards from National Rail, laid out like the Eurostar board: a split-flap board of the next
+8 departures, with when it was last updated:
 
 - **E7**: Stratford and Stratford International, one tab each.
 - **W1**: Charing Cross, Waterloo, Euston, King's Cross, St Pancras and Paddington, one tab each.
@@ -82,10 +84,9 @@ this reads its stop page and could break if that page changes.
 
 ### Eurostar
 
-Departures and arrivals at St Pancras International on split-flap boards, from the
+E7 and W1. Departures and arrivals at St Pancras International on split-flap boards, from the
 [Realtime Trains API](https://api-portal.rtt.io) (free for personal use). Set `RTT_TOKEN` in `.env`.
 The free limit is 1,000 calls a day, so one call is made at most every 3 minutes (about 480 a day).
-Built from the API's published spec and tested with mock data; not yet checked against the live API.
 
 ## Right-hand panel
 

@@ -153,13 +153,16 @@ const DIRECTION_PAIRS = [
   ["Northbound", "Southbound"],
   ["Eastbound", "Westbound"]
 ];
+// E7 reads west to east: Westbound (into town) on the left.
+const WEST_FIRST_AREAS = new Set(["home"]);
 
 function renderStation(st, arrivals, statusByLine) {
   if (st.clippers) return renderCombined(st, arrivals, statusByLine);
   const lines = st.modes.map((lineId) => {
     const lineArrivals = arrivals.filter((a) => a.lineId === lineId);
     const bounds = lineArrivals.map((a) => directionOf(a, st));
-    const pair = DIRECTION_PAIRS.find((p) => bounds.some((b) => p.includes(b))) || DIRECTION_PAIRS[1];
+    let pair = DIRECTION_PAIRS.find((p) => bounds.some((b) => p.includes(b))) || DIRECTION_PAIRS[1];
+    if (pair === DIRECTION_PAIRS[1] && WEST_FIRST_AREAS.has(st.tab || "home")) pair = [...pair].reverse();
     const cols = pair
       .map(
         (bound) => `

@@ -96,14 +96,14 @@ const DEFAULT_CONFIG = {
   // tab: which area the board shows under ("home" = E7, "work" = W1, "tn17"). E7 and W1 give each
   // station its own tab; TN17's boards sit side by side.
   nationalRailStations: [
-    { name: "Stratford", tab: "home", crs: "SRA", limit: 10 },
-    { name: "Stratford International", tab: "home", crs: "SFA", limit: 10 },
-    { name: "Charing Cross", tab: "work", crs: "CHX", limit: 10 },
-    { name: "Waterloo", tab: "work", crs: "WAT", limit: 10 },
-    { name: "Euston", tab: "work", crs: "EUS", limit: 10 },
-    { name: "King's Cross", tab: "work", crs: "KGX", limit: 10 },
-    { name: "St Pancras", tab: "work", crs: "STP", limit: 10 },
-    { name: "Paddington", tab: "work", crs: "PAD", limit: 10 },
+    { name: "Stratford", tab: "home", crs: "SRA", limit: 8 },
+    { name: "Stratford International", tab: "home", crs: "SFA", limit: 8 },
+    { name: "Charing Cross", tab: "work", crs: "CHX", limit: 8 },
+    { name: "Waterloo", tab: "work", crs: "WAT", limit: 8 },
+    { name: "Euston", tab: "work", crs: "EUS", limit: 8 },
+    { name: "King's Cross", tab: "work", crs: "KGX", limit: 8 },
+    { name: "St Pancras", tab: "work", crs: "STP", limit: 8 },
+    { name: "Paddington", tab: "work", crs: "PAD", limit: 8 },
     { name: "Staplehurst to London (All)", tab: "tn17", crs: "SPU", filterCrs: "LBG", filterType: "to", heading: "Departures", limit: 8 },
     { name: "London (All) to Staplehurst", tab: "tn17", crs: ["CHX", "CST"], filterCrs: "SPU", filterType: "to", heading: "Departures", limit: 8 }
   ],
