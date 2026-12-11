@@ -287,7 +287,10 @@ async function lookupRoute(callsign) {
         origin: fr.origin?.iata_code || null,
         destination: fr.destination?.iata_code || null,
         originCity: fr.origin?.municipality || null,
-        destinationCity: fr.destination?.municipality || null
+        destinationCity: fr.destination?.municipality || null,
+        // Airport positions, so the board can reject a stale route that doesn't pass anywhere near the aircraft.
+        originPos: fr.origin?.latitude != null ? [fr.origin.latitude, fr.origin.longitude] : null,
+        destinationPos: fr.destination?.latitude != null ? [fr.destination.latitude, fr.destination.longitude] : null
       }
     : null;
   ROUTE_CACHE.set(callsign, { route, expires: Date.now() + (route ? ROUTE_TTL_MS : UNKNOWN_ROUTE_TTL_MS) });

@@ -88,12 +88,20 @@ const DEFAULT_CONFIG = {
     { label: "Vancouver", tz: "America/Vancouver", lat: 49.2827, lon: -123.1207 },
     { label: "Christchurch", tz: "Pacific/Auckland", lat: -43.5321, lon: 172.6362 }
   ],
-  flightBox: {
-    // Covers Heathrow (LHR, ~51.47,-0.45) in the west to London City (LCY, ~51.50,0.05) in the east
-    lamin: 51.42,
-    lamax: 51.65,
-    lomin: -0.55,
-    lomax: 0.20
+  // Flights Overhead per area tab: the board lists the aircraft nearest `centre` inside `box`.
+  // E7 and W1 both show London. One OpenSky call covers every box at once.
+  flightAreas: {
+    london: {
+      label: "London",
+      centre: { lat: 51.5074, lon: -0.1278 },
+      // Covers Heathrow (LHR, ~51.47,-0.45) in the west to London City (LCY, ~51.50,0.05) in the east
+      box: { lamin: 51.42, lamax: 51.65, lomin: -0.55, lomax: 0.2 }
+    },
+    tn17: {
+      label: "TN17",
+      centre: { lat: 51.0967, lon: 0.5336 }, // Cranbrook
+      box: { lamin: 50.95, lamax: 51.25, lomin: 0.25, lomax: 0.85 }
+    }
   }
 };
 

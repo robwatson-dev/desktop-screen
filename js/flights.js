@@ -2,8 +2,20 @@ import { CONFIG } from "./config.js";
 import { createSplitFlapBoard } from "./split-flap.js";
 
 const MAX_ROWS = 12;
-// Flights nearest here are listed first, so the board shows what's overhead.
-const CENTRAL_LONDON = { lat: 51.5074, lon: -0.1278 };
+
+// The area tab picks which airspace the board shows: TN17 shows TN17, E7 and W1 show London.
+const AREAS = CONFIG.flightAreas;
+const currentArea = () =>
+  document.querySelector("[data-switches-area] .tab.is-active")?.dataset.tab === "tn17" ? AREAS.tn17 : AREAS.london;
+// One box around every area, so a single OpenSky call serves them all.
+const boxes = Object.values(AREAS).map((a) => a.box);
+const ALL_BOX = {
+  lamin: Math.min(...boxes.map((b) => b.lamin)),
+  lamax: Math.max(...boxes.map((b) => b.lamax)),
+  lomin: Math.min(...boxes.map((b) => b.lomin)),
+  lomax: Math.max(...boxes.map((b) => b.lomax))
+};
+const inBox = (b, lat, lon) => lat >= b.lamin && lat <= b.lamax && lon >= b.lomin && lon <= b.lomax;
 
 // London's airports, named on the board (other airports show their city). LHR and LCY keep
 // their colours from the old board: Heathrow blue, London City green.
@@ -45,6 +57,19 @@ async function fetchRoutes(callsigns) {
 // ("Paisley, Renfrewshire" -> "Paisley").
 const placeName = (code, city) => LONDON_AIRPORTS[code] || (city || "").split(",")[0].trim() || code || "";
 
+// adsbdb stores one route per callsign, but airlines reuse callsigns for different flights (e.g. THY0AG
+// listed as Tbilisi to Istanbul while flying over London). A route is only believed if the aircraft is
+// roughly on the way: the detour via its position must be under 25% of the route's length or 300km,
+// whichever is more. Routes without airport positions are kept.
+function plausible(route, f) {
+  if (!route?.originPos || !route?.destinationPos) return true;
+  const [oLat, oLon] = route.originPos;
+  const [dLat, dLon] = route.destinationPos;
+  const direct = distanceKm(oLat, oLon, dLat, dLon);
+  const via = distanceKm(oLat, oLon, f.lat, f.lon) + distanceKm(f.lat, f.lon, dLat, dLon);
+  return via - direct < Math.max(300, direct * 0.25);
+}
+
 // From, To and Status from the adsbdb route. Unknown routes (e.g. private flights) leave From
 // and To blank.
 function describe(route) {
@@ -85,8 +110,10 @@ const HIGHLIGHTS = [
 // Heathrow and London City keep their colours wherever they appear.
 const airportClass = (code) => (code === "LHR" || code === "LCY" ? `fb-${code.toLowerCase()}` : "");
 
-// On a narrow board (iPad portrait, phones) the full layout's tiles get too small to read, so it
-// switches to Flight, From, To and Status, with airport codes in place of names.
+// iPads and phones only (the same media query as the small-screen CSS): when the board is under
+// COMPACT_BELOW_PX wide, its tiles get too small, so it shows Flight, From, To and Status with
+// airport codes in place of names. Desktop browsers always get the full layout.
+const SMALL_SCREEN = window.matchMedia("(max-width: 1366px) and (pointer: coarse), (max-width: 759px)");
 const COMPACT_BELOW_PX = 620;
 const COMPACT_FIELDS = [
   { key: "flight", label: "Flight", width: 8 },
@@ -100,32 +127,32 @@ let boardCompact = null;
 let noteEl = null;
 let last = { flights: [], note: "" };
 
+const flightsEl = document.getElementById("flightsList");
+const wantCompact = () => SMALL_SCREEN.matches && flightsEl.clientWidth < COMPACT_BELOW_PX;
+
 // Built once per layout: later updates only flip the tiles whose characters change.
 function getBoard() {
-  const container = document.getElementById("flightsList");
-  const compact = container.clientWidth < COMPACT_BELOW_PX;
+  const compact = wantCompact();
   if (!board || compact !== boardCompact) {
-    board = createSplitFlapBoard(container, { rows: MAX_ROWS, fields: compact ? COMPACT_FIELDS : FIELDS });
+    board = createSplitFlapBoard(flightsEl, { rows: MAX_ROWS, fields: compact ? COMPACT_FIELDS : FIELDS });
     boardCompact = compact;
     noteEl = document.createElement("div");
     noteEl.className = "fb-note";
-    container.append(noteEl);
+    flightsEl.append(noteEl);
   }
   return board;
 }
 
-// Rebuild in the other layout when the board is resized across the breakpoint.
-const flightsEl = document.getElementById("flightsList");
-if (flightsEl && "ResizeObserver" in window) {
-  new ResizeObserver(() => {
-    if (board && (flightsEl.clientWidth < COMPACT_BELOW_PX) !== boardCompact) showFlights(last.flights, last.note);
-  }).observe(flightsEl);
-}
+// Switch layouts if the board is resized (e.g. an iPad rotated) across the breakpoint.
+const relayout = () => {
+  if (board && wantCompact() !== boardCompact) showFlights(last.flights, last.note);
+};
+if ("ResizeObserver" in window) new ResizeObserver(relayout).observe(flightsEl);
+SMALL_SCREEN.addEventListener("change", relayout);
 
 function showFlights(flights, note = "") {
   last = { flights, note };
-  getBoard();
-  board.setRows(
+  getBoard().setRows(
     flights.map((f) => ({
       values: {
         flight: f.cs,
@@ -143,55 +170,76 @@ function showFlights(flights, note = "") {
   noteEl.hidden = !note;
 }
 
-export async function updateFlights() {
-  const { lamin, lamax, lomin, lomax } = CONFIG.flightBox;
-  const url = `/api/flights?lamin=${lamin}&lamax=${lamax}&lomin=${lomin}&lomax=${lomax}`;
+let lastFetch = null; // { json } from the last /api/flights call, kept so switching areas redraws at once
 
+export async function updateFlights() {
+  const { lamin, lamax, lomin, lomax } = ALL_BOX;
+  const url = `/api/flights?lamin=${lamin}&lamax=${lamax}&lomin=${lomin}&lomax=${lomax}`;
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    // The server sends its last good copy, marked stale, when OpenSky fails or refuses.
-    const at = json.fetchedAt ? new Date(json.fetchedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
-    const staleNote = json.stale ? `Showing flights from ${at}: ${json.reason || "OpenSky unavailable"}` : "";
-
-    // OpenSky state vector: [1] callsign, [2] origin country, [5] lon, [6] lat,
-    // [7] baro altitude (m), [8] on ground, [9] velocity (m/s), [10] track (deg), [11] vertical rate (m/s),
-    // [13] geometric (GPS) altitude (m)
-    const nearest = (json.states || [])
-      // Prefer GPS altitude [13]: barometric [7] reads below zero on landing when pressure is high.
-      .map((s) => ({ s, altM: s[13] ?? s[7] }))
-      .filter(({ s, altM }) => !s[8] && altM != null && s[5] != null && s[6] != null)
-      .map(({ s, altM }) => ({
-        callsign: (s[1] || s[0] || "UNKNOWN").trim().toUpperCase(),
-        icao24: (s[0] || "").toLowerCase(),
-        altFt: Math.max(0, altM * 3.28084),
-        spdKt: s[9] != null ? s[9] * 1.94384 : null,
-        km: distanceKm(s[6], s[5], CENTRAL_LONDON.lat, CENTRAL_LONDON.lon)
-      }))
-      .sort((a, b) => a.km - b.km)
-      .slice(0, MAX_ROWS);
-
-    if (!nearest.length) {
-      showFlights([], staleNote || "No flights over London right now");
-      return;
-    }
-
-    const routes = await fetchRoutes(nearest.map((f) => f.callsign));
-    showFlights(
-      nearest.map((f) => {
-        const highlight = HIGHLIGHTS.find((h) => h.test(f));
-        return {
-          cs: f.callsign,
-          ...describe(routes[f.callsign]),
-          ...(highlight && { status: highlight.status, rowClass: highlight.rowClass }),
-          alt: Math.round(f.altFt).toLocaleString("en-GB"),
-          spd: f.spdKt != null ? String(Math.round(f.spdKt)) : "-"
-        };
-      }),
-      staleNote
-    );
+    lastFetch = { json: await res.json() };
   } catch {
-    showFlights(SAMPLE_FLIGHTS, "Sample data: OpenSky is rate-limiting or unreachable.");
+    lastFetch = null;
   }
+  await renderArea();
 }
+
+let renderSeq = 0;
+
+async function renderArea() {
+  const area = currentArea();
+  document.getElementById("flightsArea").textContent = `${area.label} airspace`;
+  if (!lastFetch) {
+    showFlights(SAMPLE_FLIGHTS, "Sample data: OpenSky is rate-limiting or unreachable.");
+    return;
+  }
+  const seq = ++renderSeq;
+  const { json } = lastFetch;
+  // The server sends its last good copy, marked stale, when OpenSky fails or refuses.
+  const at = json.fetchedAt ? new Date(json.fetchedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
+  const staleNote = json.stale ? `Showing flights from ${at}: ${json.reason || "OpenSky unavailable"}` : "";
+
+  // OpenSky state vector: [1] callsign, [2] origin country, [5] lon, [6] lat,
+  // [7] baro altitude (m), [8] on ground, [9] velocity (m/s), [10] track (deg), [11] vertical rate (m/s),
+  // [13] geometric (GPS) altitude (m)
+  const nearest = (json.states || [])
+    // Prefer GPS altitude [13]: barometric [7] reads below zero on landing when pressure is high.
+    .map((s) => ({ s, altM: s[13] ?? s[7] }))
+    .filter(({ s, altM }) => !s[8] && altM != null && s[5] != null && s[6] != null && inBox(area.box, s[6], s[5]))
+    .map(({ s, altM }) => ({
+      callsign: (s[1] || s[0] || "UNKNOWN").trim().toUpperCase(),
+      icao24: (s[0] || "").toLowerCase(),
+      lat: s[6],
+      lon: s[5],
+      altFt: Math.max(0, altM * 3.28084),
+      spdKt: s[9] != null ? s[9] * 1.94384 : null,
+      km: distanceKm(s[6], s[5], area.centre.lat, area.centre.lon)
+    }))
+    .sort((a, b) => a.km - b.km)
+    .slice(0, MAX_ROWS);
+
+  if (!nearest.length) {
+    showFlights([], staleNote || `No flights over ${area.label} right now`);
+    return;
+  }
+
+  const routes = await fetchRoutes(nearest.map((f) => f.callsign));
+  if (seq !== renderSeq) return; // the area changed while routes were loading
+  showFlights(
+    nearest.map((f) => {
+      const highlight = HIGHLIGHTS.find((h) => h.test(f));
+      return {
+        cs: f.callsign,
+        ...describe(plausible(routes[f.callsign], f) ? routes[f.callsign] : null),
+        ...(highlight && { status: highlight.status, rowClass: highlight.rowClass }),
+        alt: Math.round(f.altFt).toLocaleString("en-GB"),
+        spd: f.spdKt != null ? String(Math.round(f.spdKt)) : "-"
+      };
+    }),
+    staleNote
+  );
+}
+
+// Redraw for the new area when an area tab is clicked (after the tab bar has switched).
+document.querySelectorAll("[data-switches-area] .tab").forEach((t) => t.addEventListener("click", () => setTimeout(renderArea)));

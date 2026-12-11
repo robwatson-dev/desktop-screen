@@ -8,22 +8,12 @@
 </head>
 <body>
 
-  <!-- Area tabs: switch the Transport card's trains and buses between areas. On desktop they sit
-       above the sidebar; on smaller screens they're anchored to the top of the screen. -->
-  <header class="area-bar">
-    <div class="tabs area-tabs" role="tablist" aria-label="Areas" data-switches-area>
-      <button class="tab is-active" role="tab" aria-selected="true" aria-controls="stationsHome" data-tab="home">E7</button>
-      <button class="tab" role="tab" aria-selected="false" aria-controls="stationsWork" data-tab="work">W1</button>
-      <button class="tab" role="tab" aria-selected="false" aria-controls="stationsTn17" data-tab="tn17">TN17</button>
-    </div>
-  </header>
-
   <main class="grid">
     <!-- 3. Flights Overhead -->
     <section class="card area-flights">
       <div class="card-header">
         <span class="card-title">Flights Overhead</span>
-        <span class="card-sub">London airspace</span>
+        <span class="card-sub" id="flightsArea">London airspace</span>
       </div>
       <div class="flight-board" id="flightsList"></div>
     </section>
@@ -73,7 +63,14 @@
 
   <!-- Fixed right sidebar: rotates Time & Weather (shown first), Premier League table, Fixtures,
        News Headlines, Music News and Sports Headlines, 10s each. The icon tabs down its side jump to any of them. -->
-  <aside class="sidebar" aria-label="Time, weather, football and headlines">
+  <aside class="sidebar" aria-label="Train areas, time, weather, football and headlines">
+    <!-- Area tabs: switch the Transport card's trains and buses between areas -->
+    <div class="tabs sidebar-tabs" role="tablist" aria-label="Areas" data-switches-area>
+      <button class="tab is-active" role="tab" aria-selected="true" aria-controls="stationsHome" data-tab="home">E7</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="stationsWork" data-tab="work">W1</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="stationsTn17" data-tab="tn17">TN17</button>
+    </div>
+
     <!-- Panel tabs down the side: jump to any panel (it then stays for a minute before rotating on) -->
     <div class="sidebar-body">
       <nav class="sidebar-rail" role="tablist" aria-label="Sidebar panels" aria-orientation="vertical">
