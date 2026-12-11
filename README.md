@@ -1,6 +1,6 @@
 # Desktop Screen
 
-`npm start` (loads `.env`, needed for TN17 trains, Eurostar and Tidal). `node server.js` also works, without those.
+`npm start` (loads `.env`, needed for National Rail, Eurostar and Tidal). `node server.js` also works, without those.
 
 Open on given tabs with a hash, e.g. `http://localhost:8686/#tn17`, `#bus`, `#tn17,bus` or `#work,rail`
 (tabs: tube, status, rail, clippers, bus, eurostar).
@@ -50,11 +50,15 @@ Disrupted lines come first, with TfL's reason; lines with a good service follow 
 ### National Rail
 
 Departure boards from National Rail, laid out like the Eurostar board: a split-flap board of the next
-8 departures, with when it was last updated:
+8 departures, with when it was last updated. Full-width boards show full destination names; boards
+side by side use station-board abbreviations (Charing X, Clapham Jn, LHR T5).
+London Overground is left out everywhere, and the Elizabeth line at Stratford and Paddington, as both
+are already on the Tube tab.
 
 - **E7**: Stratford and Stratford International, one tab each, each split into two boards side by side:
   Stratford (Eastbound) and Stratford to Liverpool St; Stratford International (Eastbound) and
-  Stratford International to St Pancras (Intl).
+  Stratford International to St Pancras (Intl). Trains are sorted by where they call next, so the
+  Lea Valley trains north don't appear.
 - **W1**: Charing Cross, Waterloo, Euston, King's Cross, St Pancras and Paddington, one tab each.
 - **TN17**: Staplehurst to London (All) and London (All) to Staplehurst, side by side. The London
   side merges Charing Cross and Cannon Street, showing each train once.

@@ -162,13 +162,14 @@ function renderStation(st, data) {
     </div>`;
 }
 
-// A board split by direction (callsAt) asks for the next two hours or so of trains and keeps those
-// calling at one of its stations. Both halves of a split station make the same request, which the
-// server answers from its cache.
+// Every board asks for the next two hours or so of trains, then keeps the ones it wants (some
+// operators are left out, and split boards keep one direction). Boards on the same station make the
+// same request, which the server answers from its cache.
 const SPLIT_ROWS = 40;
+const ALWAYS_EXCLUDED = ["London Overground"];
 
 async function fetchBoard(crs, st) {
-  const query = new URLSearchParams({ crs, rows: String(st.callsAt ? SPLIT_ROWS : st.limit || 8) });
+  const query = new URLSearchParams({ crs, rows: String(SPLIT_ROWS) });
   if (st.filterCrs) {
     query.set("filterCrs", st.filterCrs);
     query.set("filterType", st.filterType || "to");
@@ -177,9 +178,15 @@ async function fetchBoard(crs, st) {
   if (res.status === 404) throw new Error("restart the server to load /api/national-rail");
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `status ${res.status}`);
-  if (!st.callsAt) return data;
-  if (data.services.length && !data.services.some((svc) => svc.calling)) throw new Error("restart the server to split this board");
-  return { ...data, services: data.services.filter((svc) => (svc.calling || []).some((c) => st.callsAt.includes(c))) };
+  // Leave out trains shown on the Tube tab: the Overground everywhere, plus a board's own
+  // excludeOperators (the Elizabeth line at Stratford and Paddington).
+  const excluded = [...ALWAYS_EXCLUDED, ...(st.excludeOperators || [])];
+  let services = data.services.filter((svc) => !excluded.includes(svc.operator));
+  if (st.callsAt) {
+    if (services.length && !services.some((svc) => svc.calling)) throw new Error("restart the server to split this board");
+    services = services.filter((svc) => (svc.calling || []).some((c) => st.callsAt.includes(c)));
+  }
+  return { ...data, services };
 }
 
 // Minutes past midnight of the expected (or scheduled) time, for sorting merged boards.

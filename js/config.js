@@ -96,11 +96,13 @@ const DEFAULT_CONFIG = {
   // tab: which area the board shows under ("home" = E7, "work" = W1, "tn17"). E7 and W1 give each
   // station (or group) its own tab; TN17's boards sit side by side.
   nationalRailStations: [
-    // group: boards sharing a tab, side by side. callsAt: only trains that call at one of these
+    // excludeOperators: trains to leave out (the Elizabeth line is already on the Tube tab). London
+  // Overground is always left out (ALWAYS_EXCLUDED in national-rail.js).
+  // group: boards sharing a tab, side by side. callsAt: only trains that call at one of these
     // stations (Stratford's eastbound trains all call at Maryland, Romford, Shenfield, Chelmsford or
     // Colchester; every eastbound HS1 train calls at Ebbsfleet).
-    { name: "Stratford (Eastbound)", group: "Stratford", tab: "home", crs: "SRA", callsAt: ["MYL", "RMF", "SNF", "CHM", "COL"], limit: 8 },
-    { name: "Stratford to Liverpool St", group: "Stratford", tab: "home", crs: "SRA", callsAt: ["LST"], limit: 8 },
+    { name: "Stratford (Eastbound)", group: "Stratford", tab: "home", crs: "SRA", excludeOperators: ["Elizabeth Line"], callsAt: ["MYL", "RMF", "SNF", "CHM", "COL"], limit: 8 },
+    { name: "Stratford to Liverpool St", group: "Stratford", tab: "home", crs: "SRA", excludeOperators: ["Elizabeth Line"], callsAt: ["LST"], limit: 8 },
     { name: "Stratford International (Eastbound)", group: "Stratford International", tab: "home", crs: "SFA", callsAt: ["EBD"], limit: 8 },
     { name: "Stratford International to St Pancras (Intl)", group: "Stratford International", tab: "home", crs: "SFA", callsAt: ["STP"], limit: 8 },
     { name: "Charing Cross", tab: "work", crs: "CHX", limit: 8 },
@@ -108,7 +110,7 @@ const DEFAULT_CONFIG = {
     { name: "Euston", tab: "work", crs: "EUS", limit: 8 },
     { name: "King's Cross", tab: "work", crs: "KGX", limit: 8 },
     { name: "St Pancras", tab: "work", crs: "STP", limit: 8 },
-    { name: "Paddington", tab: "work", crs: "PAD", limit: 8 },
+    { name: "Paddington", tab: "work", crs: "PAD", excludeOperators: ["Elizabeth Line"], limit: 8 },
     { name: "Staplehurst to London (All)", tab: "tn17", crs: "SPU", filterCrs: "LBG", filterType: "to", heading: "Departures", limit: 8 },
     { name: "London (All) to Staplehurst", tab: "tn17", crs: ["CHX", "CST"], filterCrs: "SPU", filterType: "to", heading: "Departures", limit: 8 }
   ],
