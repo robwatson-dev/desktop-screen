@@ -6,8 +6,9 @@ Open on given tabs with a hash, e.g. `http://localhost:8686/#tn17`, `#bus` or `#
 
 ## Flights Overhead
 
-Tracks flights arriving at and departing from LHR and LCY, plus anything else low in the airspace, from
-OpenSky (`/api/flights`) with routes from adsbdb (`/api/routes`). Shown on a split-flap board: each
+Shows the 12 flights nearest central London, at any height, from OpenSky (`/api/flights`) with
+routes from adsbdb (`/api/routes`): where each is from and going to, and whether it's arriving at or
+departing from a London airport, or just passing over. Shown on a split-flap board: each
 character is a tile that flips through the letters to its new value when a flight changes.
 
 ## New Releases
