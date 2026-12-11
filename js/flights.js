@@ -1,8 +1,6 @@
 import { CONFIG } from "./config.js";
 import { createSplitFlapBoard } from "./split-flap.js";
 
-// Slower than this is almost always a helicopter or light aircraft.
-const MIN_SPEED_KT = 90;
 const MAX_ROWS = 12;
 // Flights nearest here are listed first, so the board shows what's overhead.
 const CENTRAL_LONDON = { lat: 51.5074, lon: -0.1278 };
@@ -72,6 +70,14 @@ const FIELDS = [
 ];
 
 const STATUS_CLASS = { ARRIVING: "is-arr", DEPARTED: "is-dep", OVERHEAD: "" };
+
+// Emergency helicopters get the whole row highlighted. UKP is the UK police callsign (the
+// National Police Air Service, which flies for the Met); HLE ("Helimed") is every UK air
+// ambulance, of which London's Air Ambulance is HLE27 and HLE28.
+const EMERGENCY = [
+  { test: /^UKP\d/, rowClass: "is-police", status: "POLICE" },
+  { test: /^HLE2[78]$/, rowClass: "is-ambulance", status: "MEDICAL" }
+];
 // Heathrow and London City keep their colours wherever they appear.
 const airportClass = (code) => (code === "LHR" || code === "LCY" ? `fb-${code.toLowerCase()}` : "");
 
@@ -94,7 +100,8 @@ function showFlights(flights, note = "") {
   getBoard().setRows(
     flights.map((f) => ({
       values: { flight: f.cs, from: f.from, to: f.to, alt: f.alt, spd: f.spd, status: f.status },
-      classes: { from: airportClass(f.fromCode), to: airportClass(f.toCode), status: STATUS_CLASS[f.status] }
+      classes: { from: airportClass(f.fromCode), to: airportClass(f.toCode), status: STATUS_CLASS[f.status] },
+      rowClass: f.rowClass
     }))
   );
   noteEl.textContent = note;
@@ -109,6 +116,9 @@ export async function updateFlights() {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
+    // The server sends its last good copy, marked stale, when OpenSky fails or refuses.
+    const at = json.fetchedAt ? new Date(json.fetchedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
+    const staleNote = json.stale ? `Showing flights from ${at}: ${json.reason || "OpenSky unavailable"}` : "";
 
     // OpenSky state vector: [1] callsign, [2] origin country, [5] lon, [6] lat,
     // [7] baro altitude (m), [8] on ground, [9] velocity (m/s), [10] track (deg), [11] vertical rate (m/s),
@@ -123,23 +133,27 @@ export async function updateFlights() {
         spdKt: s[9] != null ? s[9] * 1.94384 : null,
         km: distanceKm(s[6], s[5], CENTRAL_LONDON.lat, CENTRAL_LONDON.lon)
       }))
-      .filter((f) => f.spdKt == null || f.spdKt >= MIN_SPEED_KT)
       .sort((a, b) => a.km - b.km)
       .slice(0, MAX_ROWS);
 
     if (!nearest.length) {
-      showFlights([], "No flights over London right now");
+      showFlights([], staleNote || "No flights over London right now");
       return;
     }
 
     const routes = await fetchRoutes(nearest.map((f) => f.callsign));
     showFlights(
-      nearest.map((f) => ({
-        cs: f.callsign,
-        ...describe(routes[f.callsign]),
-        alt: Math.round(f.altFt).toLocaleString("en-GB"),
-        spd: f.spdKt != null ? String(Math.round(f.spdKt)) : "-"
-      }))
+      nearest.map((f) => {
+        const emergency = EMERGENCY.find((e) => e.test.test(f.callsign));
+        return {
+          cs: f.callsign,
+          ...describe(routes[f.callsign]),
+          ...(emergency && { status: emergency.status, rowClass: emergency.rowClass }),
+          alt: Math.round(f.altFt).toLocaleString("en-GB"),
+          spd: f.spdKt != null ? String(Math.round(f.spdKt)) : "-"
+        };
+      }),
+      staleNote
     );
   } catch {
     showFlights(SAMPLE_FLIGHTS, "Sample data: OpenSky is rate-limiting or unreachable.");

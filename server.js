@@ -215,6 +215,13 @@ async function handleNewsApi(res) {
   sendJson(res, 200, { items });
 }
 
+// OpenSky's free anonymous allowance is about 400 calls a day, so each area is fetched at most once
+// a minute (shared by every tab), and if OpenSky fails or refuses, the last good copy is served
+// marked stale. After a refusal (429) nothing is sent until OpenSky's retry-after time has passed.
+const FLIGHTS_TTL_MS = 60 * 1000;
+const flightsCache = new Map(); // upstream url -> { payload, fetchedAt }
+let openSkyBlockedUntil = 0;
+
 async function handleFlightsApi(reqUrl, res) {
   const lamin = reqUrl.searchParams.get("lamin") ?? "51.45";
   const lamax = reqUrl.searchParams.get("lamax") ?? "51.65";
@@ -222,16 +229,37 @@ async function handleFlightsApi(reqUrl, res) {
   const lomax = reqUrl.searchParams.get("lomax") ?? "0.20";
 
   const upstream = `https://opensky-network.org/api/states/all?lamin=${encodeURIComponent(lamin)}&lamax=${encodeURIComponent(lamax)}&lomin=${encodeURIComponent(lomin)}&lomax=${encodeURIComponent(lomax)}`;
+  const cached = flightsCache.get(upstream);
+  if (cached && Date.now() - cached.fetchedAt < FLIGHTS_TTL_MS) {
+    sendJson(res, 200, cached.payload);
+    return;
+  }
+  const serveStale = (reason) => {
+    if (cached) sendJson(res, 200, { ...cached.payload, stale: true, reason });
+    else sendJson(res, 502, { error: reason, states: [] });
+  };
+  if (Date.now() < openSkyBlockedUntil) {
+    serveStale("OpenSky's daily limit is reached");
+    return;
+  }
   try {
-    const response = await fetch(upstream);
+    const response = await fetch(upstream, { signal: AbortSignal.timeout(10_000) });
+    if (response.status === 429) {
+      const waitSec = Number(response.headers.get("x-rate-limit-retry-after-seconds")) || 15 * 60;
+      openSkyBlockedUntil = Date.now() + waitSec * 1000;
+      serveStale("OpenSky's daily limit is reached");
+      return;
+    }
     if (!response.ok) {
-      sendJson(res, response.status, { error: `Upstream status ${response.status}`, states: [] });
+      serveStale(`OpenSky status ${response.status}`);
       return;
     }
     const data = await response.json();
-    sendJson(res, 200, { states: data.states || [] });
+    const payload = { states: data.states || [], fetchedAt: new Date().toISOString() };
+    flightsCache.set(upstream, { payload, fetchedAt: Date.now() });
+    sendJson(res, 200, payload);
   } catch (err) {
-    sendJson(res, 502, { error: err.message, states: [] });
+    serveStale(err.name === "TimeoutError" ? "OpenSky timed out" : err.message);
   }
 }
 

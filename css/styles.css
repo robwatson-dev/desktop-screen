@@ -585,6 +585,18 @@ header h1 {
 .sf-field.is-bad { color: #f87171; text-shadow: 0 0 6px rgba(248, 113, 113, 0.4); }
 .sf-field.is-dim { color: #6b6b70; text-shadow: none; }
 
+/* Emergency helicopters on the flights board: the whole row's letters turn blue (police) or
+   red (London's Air Ambulance); the tiles stay grey */
+.sf-row.is-police .sf-field {
+  color: #3b7bff;
+  text-shadow: 0 0 6px rgba(59, 123, 255, 0.5);
+}
+
+.sf-row.is-ambulance .sf-field {
+  color: #ff4444;
+  text-shadow: 0 0 6px rgba(255, 68, 68, 0.5);
+}
+
 .flap {
   position: relative;
   width: var(--sf-w);

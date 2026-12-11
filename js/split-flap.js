@@ -92,7 +92,7 @@ class Flap {
 // fields: [{ key, label, width (characters), align: "left" | "right" }]
 // head: show the field labels above the rows (default true).
 // Returns { setRows(rows) } where each row is
-// { values: { key: text }, classes: { key: "css classes" } }.
+// { values: { key: text }, classes: { key: "css classes" }, rowClass: "css classes for the whole row" }.
 export function createSplitFlapBoard(container, { rows, fields, head: showHead = true }) {
   container.innerHTML = "";
   container.classList.add("splitflap");
@@ -123,15 +123,16 @@ export function createSplitFlapBoard(container, { rows, fields, head: showHead =
       return { field: f, el: fieldEl, flaps };
     });
     body.append(rowEl);
-    return cells;
+    return { rowEl, cells };
   });
 
   container.append(body);
 
   return {
     setRows(data) {
-      grid.forEach((cells, r) => {
+      grid.forEach(({ rowEl, cells }, r) => {
         const row = data[r] || { values: {}, classes: {} };
+        rowEl.className = `sf-row ${row.rowClass || ""}`.trim();
         let tile = 0;
         cells.forEach(({ field, el, flaps }) => {
           el.className = `sf-field sf-${field.key} ${row.classes?.[field.key] || ""}`.trim();
