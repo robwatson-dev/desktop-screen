@@ -51,7 +51,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, new
   - Tried on the TfL (E7/W1) tube boards too, but Rob thought it looked terrible there and it was reverted. Keep tube boards as plain rows.
   - Delayed or cancelled trains and buses are highlighted.
   - TfL line badges are split pills. "Good service" is hidden, and delays and severe disruption are highlighted.
-- **Sidebar**: area tabs (E7 / W1 / TN17) sit above the rotating panels.
+- **Sidebar** (420px wide): area tabs (E7 / W1 / TN17) sit above the rotating panels. A rail of icon tabs (inline SVGs in `index.html`) runs down the left of the panels, one per panel. The current panel's tab is lit, and clicking one jumps to that panel and holds it for a minute (`HOLD_MS` in `sidebar.js`) before rotation carries on from there.
   - Time and weather (Open-Meteo) is the default panel.
   - The Premier League table is second.
   - Fixtures is third: Liverpool's next 3 games, then that day's games in the competitions listed above, then the next day's if any. Rows that don't fit are trimmed to "+N more".

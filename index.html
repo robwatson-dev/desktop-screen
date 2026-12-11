@@ -62,7 +62,7 @@
   </main>
 
   <!-- Fixed right sidebar: rotates Time & Weather (shown first), Premier League table, Fixtures,
-       News Headlines, Music News and Sports Headlines, 10s each -->
+       News Headlines, Music News and Sports Headlines, 10s each. The icon tabs down its side jump to any of them. -->
   <aside class="sidebar" aria-label="Train areas, time, weather, football and headlines">
     <!-- Area tabs: switch the Transport card's trains and buses between areas -->
     <div class="tabs sidebar-tabs" role="tablist" aria-label="Areas" data-switches-area>
@@ -71,59 +71,71 @@
       <button class="tab" role="tab" aria-selected="false" aria-controls="stationsTn17" data-tab="tn17">TN17</button>
     </div>
 
-    <div class="sidebar-panels">
-      <section class="card sidebar-panel is-active" id="sidebarTimeWeather" data-duration="10000">
-        <div class="card-header">
-          <span class="card-title">Time &amp; Weather</span>
-          <span class="card-sub">Open-Meteo</span>
-        </div>
-        <div class="list" id="timeWeather"></div>
-      </section>
+    <!-- Panel tabs down the side: jump to any panel (it then stays for a minute before rotating on) -->
+    <div class="sidebar-body">
+      <nav class="sidebar-rail" role="tablist" aria-label="Sidebar panels" aria-orientation="vertical">
+        <button class="rail-tab" type="button" role="tab" data-panel="sidebarTimeWeather" aria-controls="sidebarTimeWeather" aria-label="Time &amp; Weather" title="Time &amp; Weather"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 2v1.5M2 8h1.5M3.8 3.8l1 1M12.2 3.8l-1 1"/><path d="M17.5 20h-9a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.6 1.5 3.25 3.25 0 0 1-1 6.5z"/></svg></button>
+        <button class="rail-tab" type="button" role="tab" data-panel="sidebarLeague" aria-controls="sidebarLeague" aria-label="Premier League" title="Premier League"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M8 4v16"/></svg></button>
+        <button class="rail-tab" type="button" role="tab" data-panel="sidebarFixtures" aria-controls="sidebarFixtures" aria-label="Fixtures" title="Fixtures"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2"/></svg></button>
+        <button class="rail-tab" type="button" role="tab" data-panel="sidebarNews" aria-controls="sidebarNews" aria-label="News Headlines" title="News Headlines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13v15a1 1 0 0 0 1 1H5a1 1 0 0 1-1-1z"/><path d="M17 8h3v11a1 1 0 0 1-2 0"/><path d="M7 8h7M7 11.5h7M7 15h4"/></svg></button>
+        <button class="rail-tab" type="button" role="tab" data-panel="sidebarMusicNews" aria-controls="sidebarMusicNews" aria-label="Music News" title="Music News"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+        <button class="rail-tab" type="button" role="tab" data-panel="sidebarSport" aria-controls="sidebarSport" aria-label="Sports Headlines" title="Sports Headlines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 16v5"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5.5h3V7a3.5 3.5 0 0 1-3.5 3.5M7 5.5H4V7a3.5 3.5 0 0 0 3.5 3.5"/></svg></button>
+      </nav>
 
-      <section class="card sidebar-panel" id="sidebarLeague" data-duration="10000" aria-hidden="true">
-        <div class="card-header">
-          <span class="card-title">Premier League</span>
-        </div>
-        <div id="leagueTable"></div>
-      </section>
+      <div class="sidebar-panels">
+        <section class="card sidebar-panel is-active" id="sidebarTimeWeather" data-duration="10000">
+          <div class="card-header">
+            <span class="card-title">Time &amp; Weather</span>
+            <span class="card-sub">Open-Meteo</span>
+          </div>
+          <div class="list" id="timeWeather"></div>
+        </section>
 
-      <section class="card sidebar-panel" id="sidebarFixtures" data-duration="10000" aria-hidden="true">
-        <div class="card-header">
-          <span class="card-title">Fixtures</span>
-        </div>
+        <section class="card sidebar-panel" id="sidebarLeague" data-duration="10000" aria-hidden="true">
+          <div class="card-header">
+            <span class="card-title">Premier League</span>
+          </div>
+          <div id="leagueTable"></div>
+        </section>
 
-        <div class="football-section">
-          <div class="football-heading">Liverpool: next 3</div>
-          <div id="liverpoolFixtures"></div>
-        </div>
+        <section class="card sidebar-panel" id="sidebarFixtures" data-duration="10000" aria-hidden="true">
+          <div class="card-header">
+            <span class="card-title">Fixtures</span>
+          </div>
 
-        <!-- Today, then Tomorrow if it has games: headings are rendered with the matches -->
-        <div class="football-section football-today">
-          <div id="dayMatches"></div>
-        </div>
-      </section>
+          <div class="football-section">
+            <div class="football-heading">Liverpool: next 3</div>
+            <div id="liverpoolFixtures"></div>
+          </div>
 
-      <!-- Headlines: stacked stories with a photo where the feed has one; those that don't fit are dropped -->
-      <section class="card sidebar-panel" id="sidebarNews" data-duration="10000" aria-hidden="true">
-        <div class="card-header">
-          <span class="card-title">News Headlines</span>
-        </div>
-        <div class="story-list" id="newsHeadlines"></div>
-      </section>
+          <!-- Today, then Tomorrow if it has games: headings are rendered with the matches -->
+          <div class="football-section football-today">
+            <div id="dayMatches"></div>
+          </div>
+        </section>
 
-      <section class="card sidebar-panel" id="sidebarMusicNews" data-duration="10000" aria-hidden="true">
-        <div class="card-header">
-          <span class="card-title">Music News</span>
-        </div>
-        <div class="story-list" id="musicNewsList"></div>
-      </section>
+        <!-- Headlines: stacked stories with a photo where the feed has one; those that don't fit are dropped -->
+        <section class="card sidebar-panel" id="sidebarNews" data-duration="10000" aria-hidden="true">
+          <div class="card-header">
+            <span class="card-title">News Headlines</span>
+          </div>
+          <div class="story-list" id="newsHeadlines"></div>
+        </section>
 
-      <section class="card sidebar-panel" id="sidebarSport" data-duration="10000" aria-hidden="true">
-        <div class="card-header">
-          <span class="card-title">Sports Headlines</span>
-        </div>
-        <div class="story-list" id="sportHeadlines"></div>
-      </section>
+        <section class="card sidebar-panel" id="sidebarMusicNews" data-duration="10000" aria-hidden="true">
+          <div class="card-header">
+            <span class="card-title">Music News</span>
+          </div>
+          <div class="story-list" id="musicNewsList"></div>
+        </section>
+
+        <section class="card sidebar-panel" id="sidebarSport" data-duration="10000" aria-hidden="true">
+          <div class="card-header">
+            <span class="card-title">Sports Headlines</span>
+          </div>
+          <div class="story-list" id="sportHeadlines"></div>
+        </section>
+      </div>
     </div>
   </aside>
 

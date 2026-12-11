@@ -71,9 +71,10 @@ header h1 {
   }
 }
 
-/* Fixed right sidebar: Time & Weather / Premier League rotation */
+/* Fixed right sidebar: area tabs on top, then icon tabs down the side of the rotating panels */
 :root {
-  --sidebar-width: 340px;
+  --sidebar-width: 420px;
+  --rail-width: 46px;
 }
 
 .sidebar {
@@ -100,9 +101,69 @@ header h1 {
   padding: 6px 14px;
 }
 
+.sidebar-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 10px;
+}
+
+/* Icon tabs, one per panel: the current panel's is lit; click to jump to one */
+.sidebar-rail {
+  flex: 0 0 var(--rail-width);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  align-self: flex-start;
+}
+
+.rail-tab {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.rail-tab svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rail-tab:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+.rail-tab.is-active {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.rail-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .sidebar-panels {
   position: relative;
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
 }
 
