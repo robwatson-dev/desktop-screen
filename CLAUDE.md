@@ -21,7 +21,7 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, new
   - `/api/flights`: OpenSky state vectors, fetched at most once a minute (anonymous OpenSky allows about 400 calls a day). If OpenSky fails or returns 429, the last good copy is served with `stale: true` and the board notes its time; after a 429 nothing is sent until OpenSky's retry-after has passed. Sample flights only show if there's never been a good copy. `/api/routes`: adsbdb callsign lookup, returning origin and destination IATA codes plus city.
   - `/api/premier-league` and `/api/fixtures`: ESPN's unofficial soccer feeds. Fixtures covers the PL, Champions League, Europa League, Conference League, FA Cup and League Cup, with live scores.
   - `/api/national-rail`: Rail Data Marketplace Live Departure Board. Needs `RDM_API_KEY`.
-  - `/api/bus-departures?stop=`: scrapes the bustimes.org departures HTML. Used for the TN17 stop that TfL doesn't cover.
+  - `/api/bus-departures?stop=`: scrapes the bustimes.org departures HTML. Used for every bus stop (E7 and TN17).
   - `/api/eurostar`: the Realtime Trains new API (data.rtt.io), using `RTT_TOKEN` as a Bearer token. Limited to 1,000 calls a day.
   - `/api/music-news`: Louder RSS (which includes Metal Hammer, with photos), plus Google News RSS for kerrang.com (no photos).
   - `/api/new-releases`: Rob's Tidal New Release Mix (openapi.tidal.com/v2), going mix → playlist → tracks → albums with cover art. It needs `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`, plus a one-time sign-in at `/tidal/login` (PKCE, scope `recommendations.read`). The redirect URI is the board page itself, `http://localhost:8686` with no trailing slash, which must match the Tidal app exactly or login gives error 11102 (override with `TIDAL_REDIRECT_URI`); the server spots Tidal's `?code=&state=` there, saves the token and redirects to `/#releases`. Sign-in errors show on the New Releases tab. The app must have the `recommendations.read` scope ticked (error 1002 = scope not allowed). The device-code sign-in isn't allowed for this app. The refresh token lives in `.cache/tidal-token.json`. Tracks and albums are read with an app-only (client credentials) token. Album links use `tidal://album/ID`, which opens the Tidal app installed on Rob's Mac.
@@ -46,8 +46,8 @@ Rob's personal wallboard for a 1920×1080 screen. It shows flights overhead, new
   - Train:
     - E7 and W1 show TfL stations, split by direction.
     - TN17 shows two halves from National Rail: Staplehurst to London (All), which is the SPU board filtered to trains calling at London Bridge, and London (All) to Staplehurst. The second one merges the Charing Cross and Cannon Street boards (London Bridge and Waterloo East are left out at Rob's request, so trains show their terminus departure time). Each train appears once, at the first of those stations it still leaves from, matched on the number part of its serviceID (e.g. `11542808` in `11542808CHRX____`).
-  - Bus:
-    - E7 uses TfL stops.
+  - Bus: every stop is a full-width list, stacked one under another (E7 matches TN17).
+    - E7 uses the same bustimes source and display as TN17 (timetable times, as bustimes has no live tracking for these London stops). Switching a stop back to TfL live times is `source: "tfl"` in `config.js`.
     - W1 is intentionally blank.
     - TN17 shows the route 5 towards Maidstone from Cranbrook, opp Congregational Church (stop 2400A023550A, via bustimes).
   - Eurostar: St Pancras (STP) arrivals and departures for operator ES.

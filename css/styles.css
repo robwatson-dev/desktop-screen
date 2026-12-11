@@ -809,20 +809,11 @@ header h1 {
   font-size: 0.74rem;
 }
 
+/* Bus stops stack full width, one under another, in every area. */
 .dir-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.dir-grid.is-single {
   grid-template-columns: minmax(0, 1fr);
-}
-
-@media (max-width: 900px) {
-  .dir-grid {
-    grid-template-columns: 1fr;
-  }
+  gap: 10px;
 }
 
 .dir-col {

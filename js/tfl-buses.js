@@ -62,8 +62,6 @@ export async function updateBuses() {
   const columns = await Promise.all(CONFIG.busStops.map(async (stop) => ({ area: stop.area, html: await renderStop(stop) })));
   Object.entries(AREA_PANELS).forEach(([area, id]) => {
     const stops = columns.filter((c) => c.area === area);
-    // A lone stop gets the full width rather than half a two-column grid.
-    const grid = stops.length === 1 ? "dir-grid is-single" : "dir-grid";
-    setHtml(id, stops.length ? `<div class="${grid}">${stops.map((c) => c.html).join("")}</div>` : "");
+    setHtml(id, stops.length ? `<div class="dir-grid">${stops.map((c) => c.html).join("")}</div>` : "");
   });
 }

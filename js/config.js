@@ -21,18 +21,21 @@ const DEFAULT_CONFIG = {
   busStops: [
     {
       area: "home",
+      source: "bustimes",
       id: "490007497W",
       label: "Green St (Towards Stratford)",
       routes: ["25", "425", "68", "325", "58"]
     },
     {
       area: "home",
+      source: "bustimes",
       id: "490007497E",
       label: "Green St (Towards Ilford)",
       routes: ["25", "425", "68", "325"]
     },
     {
       area: "home",
+      source: "bustimes",
       id: "490007497S",
       label: "St Dunstan's Rd (Towards Upton Park)",
       routes: ["58", "330"]
