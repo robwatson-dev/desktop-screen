@@ -81,10 +81,12 @@ const DEFAULT_CONFIG = {
   // tz is an IANA time zone; lat/lon are used for the Open-Meteo forecast.
   places: [
     { label: "London", tz: "Europe/London", lat: 51.5074, lon: -0.1278 },
-    { label: "Chicago", tz: "America/Chicago", lat: 41.8781, lon: -87.6298 },
+    { label: "Cranbrook", tz: "Europe/London", lat: 51.0967, lon: 0.5336 },
+    { label: "Rotterdam", tz: "Europe/Amsterdam", lat: 51.9244, lon: 4.4777 },
+    { label: "Indianapolis", tz: "America/Indiana/Indianapolis", lat: 39.7684, lon: -86.1581 },
+    { label: "St. Louis", tz: "America/Chicago", lat: 38.627, lon: -90.1994 },
     { label: "Vancouver", tz: "America/Vancouver", lat: 49.2827, lon: -123.1207 },
-    { label: "Wellington", tz: "Pacific/Auckland", lat: -41.2865, lon: 174.7762 },
-    { label: "Tokyo", tz: "Asia/Tokyo", lat: 35.6762, lon: 139.6503 }
+    { label: "Christchurch", tz: "Pacific/Auckland", lat: -43.5321, lon: 172.6362 }
   ],
   flightBox: {
     // Covers Heathrow (LHR, ~51.47,-0.45) in the west to London City (LCY, ~51.50,0.05) in the east

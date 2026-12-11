@@ -59,10 +59,12 @@ Rotates between six views every 10 seconds. Time & Weather shows first on load.
 Local time and current weather (Open-Meteo) for each place in `places` in `js/config.js`:
 
 - London
-- Chicago
+- Cranbrook
+- Rotterdam
+- Indianapolis
+- St. Louis
 - Vancouver
-- Wellington
-- Tokyo
+- Christchurch
 
 ### Premier League
 Table from ESPN's public (unofficial, keyless) standings feed (`/api/premier-league`, 10 min cache).
